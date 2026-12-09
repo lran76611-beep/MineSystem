@@ -1,0 +1,21 @@
+{
+  "id": "gpt-sovits-api2",
+  "name": "GPT-SoVITS api_v2（本机 /tts）",
+  "description": "自有协议的示例预设：ref_audio_path 是 GPT-SoVITS 那台机器上的路径，仅当它和游戏跑在同一台机器时可用。参考音频直接给本机路径，参考文字填它的转写。",
+  "kind": "openai",
+  "baseUrl": "http://127.0.0.1:9880",
+  "path": "/tts",
+  "inputField": "text",
+  "modelField": "",
+  "voiceField": "",
+  "formatField": "",
+  "extra": {
+    "text_lang": "zh",
+    "prompt_lang": "zh",
+    "prompt_text": "{refText}",
+    "ref_audio_path": "{refPath}",
+    "media_type": "wav",
+    "streaming_mode": false
+  },
+  "clonePath": ""
+}

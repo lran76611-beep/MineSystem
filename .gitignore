@@ -1,0 +1,36 @@
+# Build & Gradle
+build/
+.gradle/
+mcmodsrepo/
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+out/
+bin/
+.settings/
+.metadata/
+.classpath
+.project
+*.launch
+eclipse/
+
+# Minecraft / Forge runtime & local config (may contain API keys)
+run/
+logs/
+config/
+crash-reports/
+forge*changelog.txt
+sources.json
+voice.json
+.env
+*.secret
+
+# Third-party jars should be resolved via Maven, never committed
+libs/
+
+# OS
+.DS_Store
+Thumbs.db

@@ -1,0 +1,31 @@
+/* The rail is drawn natively from committed star coordinates: AUI 1.2.4
+   parses dashed border widths but paints them solid. Keep child surfaces clear. */
+.app .msg.tool-group {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background-color: var(--aisys-panel-deep);
+    transition: background-color var(--dur-hover, 180ms) var(--ease-gentle, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.app .msg.tool-group:hover { background-color: var(--silver-2); }
+.app .msg.tool-group .tool-row { transition: background-color var(--dur-hover, 180ms) var(--ease-gentle, cubic-bezier(0.22, 1, 0.36, 1)); }
+.app .msg.tool-group.running { border-left: 3px solid var(--sky-ink); }
+.app .msg.tool-group.failed { border-left: 3px solid var(--error); background-color: var(--aisys-bubble-error); }
+.app .msg.tool-group .tool-group-body.open {
+    animation: aisys-unfold 220ms var(--ease-gentle, cubic-bezier(0.22, 1, 0.36, 1)) both;
+    transform-origin: 50% 0;
+}
+.app .msg.tool-group .tool-group-body,
+.app .msg.tool-group .tool-group-item,
+.app .msg.tool-group .tool-group-item .tool-head { background: transparent; }
+.app .tool-group-item .tool-star { color: var(--sky-ink); }
+.app .tool-failed .tool-star.tool-failure-mark,
+.app .tool-failed .tool-head .tool-failure-label,
+.app .tool-group-head .tool-failure-count { color: var(--error); }
+.app .tool-group-head .tool-failure-count { flex: 0 1 auto; min-width: 0; font-size: 7px; }
+.app .msg.tool-group .tool-group-item .tool-body { padding-left: 23px; white-space: pre-wrap; word-break: break-all; }
+html.motion-reduced .app .msg.tool-group,
+html.motion-reduced .app .msg.tool-group .tool-row,
+html.motion-reduced .app .msg.tool-group .tool-group-body.open {
+    animation: none;
+    transition: none;
+}

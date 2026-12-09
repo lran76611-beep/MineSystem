@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="aui-viewport" content="mode=gui,zoom=1,min-zoom=0.25,max-zoom=4,user-scalable=false">
+    <title>MineSystem — Avatar</title>
+    <link rel="stylesheet" href="/aisys/tokens.css">
+    <style>
+        /* HUD overlay: portrait frame plus a speech bubble, anchored to a screen
+           corner. Shares the MC skin tokens with the screens so the overlay and the
+           panels look like one product.
+
+           This page links tokens.css, not ui.css, and that is deliberate.
+           ui.css skins full-screen pages and therefore contains rules that cover the
+           whole display: an opaque canvas colour on html and a drifting backdrop on
+           body::before. An overlay drawn over the world must have neither.
+
+           Overriding them from here would not work. AUI applies a page's external
+           stylesheets after its own inline stylesheet, so a rule written in this page
+           loses to the linked sheet regardless of position — the earlier attempt at
+           exactly that turned the whole display opaque. Linking only the token sheet
+           avoids the contest entirely.
+
+           Two properties are load-bearing and must NOT be changed:
+             - background stays transparent (the world shows through);
+             - pointer-events stays none (clicks belong to the game, and the mod
+               never has to hand focus back).
+           Holding the HUD mouse key does not change that: HudMouseScreen owns the
+           cursor for the hold and hit-tests the controls below from Java. */
+        html,
+        body {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            background: transparent;
+            color: var(--aisys-ink);
+            font-size: var(--aisys-font-md);
+            overflow: hidden;
+            pointer-events: none;
+            /* No text caret or selection over the HUD while the hold-for-mouse cursor is out. */
+            user-select: none;
+            cursor: default;
+        }
+
+        /* The screens carry an `.aisys-backdrop` layer for their drifting colour.
+           The HUD floats over the world, so it has none: that is why the overlay
+           markup has no backdrop div and must never gain one. */
+
+        .hud {
+            position: fixed;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            max-width: 260px;
+        }
+
+        /* Not persistent: the portrait is a notification, so it is only on screen
+           while there is something to say. A companion parked in the corner through
+           normal play is visual noise, and it also cannot signal "something happened"
+           if it never changes. The document stays alive between appearances so nothing
+           is rebuilt each time she speaks. */
+        /* Visibility of .hud and .bubble is all set inline from HudAvatar.
+           It cannot be expressed with state classes: measured on this engine, adding
+           or removing a class does not recompute the element's style, so a class that
+           hides something never stops hiding it. Nothing here should reintroduce a
+           hiding rule. */
+
+        /* Corner anchoring, switched by the mod from config. */
+        .hud.corner-bottom-right { right: 8px; bottom: 8px; align-items: flex-end; }
+        .hud.corner-bottom-left  { left: 8px;  bottom: 8px; align-items: flex-start; }
+        .hud.corner-top-right    { right: 8px; top: 8px;    align-items: flex-end; }
+        .hud.corner-top-left     { left: 8px;  top: 8px;    align-items: flex-start; }
+
+        /* Speech bubble above the portrait; hidden until there is something to
+           say. AUI only reflows text against an explicit width, so the width is
+           fixed here rather than left to max-width. Slightly translucent so it
+           sits over the world without hiding it. */
+        .bubble {
+            display: none;
+            box-sizing: border-box;
+            padding: 6px 9px;
+            border-radius: var(--aisys-radius-lg);
+            background: rgba(253, 250, 247, 0.95);
+            color: var(--aisys-ink);
+            line-height: 1.45;
+            /* Thinking indicators are restored to pre-wrap inline for prose by Java;
+               the default is nowrap so a dot frame can never split during a transition. */
+            white-space: nowrap;
+            word-break: break-all;
+            width: 244px;
+            box-shadow: 0 2px 8px rgba(90, 76, 100, 0.28);
+        }
+
+        /* The speaker's name prefixes the message, like a chat log line. The name
+           used to sit under the portrait, but that separated it from the text it
+           belongs to and cost a row of vertical space over the world. It is plain:
+           what the companion is doing is told by the portrait frame's dots while a
+           turn is in flight, by the sentence itself while it is being spoken, and by
+           the red mic dot across the reply's whole length - nothing rides on the
+           name. */
+        .bubble .who {
+            color: var(--aisys-lavender-deep);
+            margin-right: 2px;
+        }
+
+        /* Portrait frame: a soft rounded surround, matching the screens. Slightly
+           translucent so the world still reads around the art. */
+        .avatar {
+            position: relative;
+            box-sizing: border-box;
+            overflow: hidden;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            /* No background, no radius, no shadow.
+               The engine rounds boxes by masking, and a non-rectangular mask needs a
+               stencil the overlay render target does not provide — so a radius here
+               degrades to a square corner no matter how it is declared. The portrait
+               art carries its own rounded corners (transparent pixels) instead, which
+               depends on nothing from the engine. A background or a shadow on this
+               element would fill those corners back in with a square, so both are
+               deliberately absent; Java clears them inline as well. */
+        }
+
+        /* Thinking: a slow breath of the frame's own glow, not a colour change, so
+           it reads as alive rather than as a status light.
+           The animation is switched on from Java with the whole shorthand, not from a
+           state class — a class toggle does not recompute this element, and a bare
+           inline animation-name would leave the duration at its default of zero. */
+        /* A purple glow that breathes while she is thinking.
+           A shadow follows the box's corners here (the renderer hands the shadow the
+           same radii it uses for the box), so it traces the rounded frame instead of
+           spilling out as a square. The radius has to be declared on the element for
+           that to hold. */
+        @keyframes aisys-hud-think {
+            0%,
+            100% { box-shadow: 0 0 4px rgba(169, 155, 196, 0.45); }
+            50%  { box-shadow: 0 0 10px rgba(169, 155, 196, 0.95); }
+        }
+
+        .avatar img,
+        .avatar canvas,
+        .avatar sprite {
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        /* Shown until portrait art is provided. */
+        .avatar-empty {
+            position: absolute;
+            left: 0;
+            right: 0;
+            top: 50%;
+            transform: translateY(-50%);
+            text-align: center;
+            color: var(--aisys-ink-muted);
+            font-size: var(--aisys-font-sm);
+            line-height: 1.5;
+            padding: 0 6px;
+        }
+
+        /* Unread count: a small red tag at the frame's lower-left, so an unseen reply is
+           still visible after the bubble has timed out and gone. Anchored inside the
+           frame, which clips its children. Shown from Java, which also writes the display
+           value — `flex`, not `block`, so the digit can be centred here.
+
+           The digit is centred with flex rather than line-height. On this engine
+           line-height does not reliably centre a glyph, so the box drawn taller than the
+           digit leaves the text sitting at the top and the tag reads as misaligned; the
+           send button in the chat page was fixed the same way. The height is fixed for the
+           same reason — a box sized by line-height has no stable centre. */
+        .avatar .badge {
+            position: absolute;
+            left: 2px;
+            bottom: 2px;
+            display: none;
+            box-sizing: border-box;
+            align-items: center;
+            justify-content: center;
+            height: 12px;
+            min-width: 12px;
+            padding: 0 3px;
+            background: var(--aisys-badge);
+            color: var(--aisys-ink-on-accent);
+            font-size: var(--aisys-font-sm);
+            line-height: 1;
+            border-radius: var(--aisys-radius-sm);
+        }
+
+        /* Mic state dot, mirrored from the badge geometry: opposite corner, fixed
+           size, its colour set from Java inline per state. The breathing runs for
+           the listening state; Java steadies it with an inline animation:none when
+           the state should hold still. */
+        @keyframes micBreath {
+            0%, 100% { transform: scale(0.85); }
+            50% { transform: scale(1); }
+        }
+
+        .avatar .mic {
+            position: absolute;
+            right: 3px;
+            bottom: 3px;
+            display: none;
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            box-sizing: border-box;
+            animation: none;
+        }
+        /* ---- Subtitle and pinned window (Opus amber HUD, 2026-10-20 update) ----
+           The overlay is held at the pages' fixed scale - about two framebuffer pixels per
+           document pixel - by HudAvatar through AisysPageScale, so these sizes no longer grow
+           with Minecraft's GUI scale. They use the same 9px rem the full-screen pages map the
+           reference's 18px nominal size to, and the same installed Microsoft YaHei chain.
+           The bubble above keeps its own pixel sizes and token fonts. */
+        html { font-size: 9px; }
+        :root {
+            --ease-gentle: cubic-bezier(0.22, 1, 0.36, 1);
+            --ease-settle: cubic-bezier(0.33, 0, 0.2, 1);
+        }
+        .subtitle, .hud-pin, .hud-chip, .hud-editbar {
+            font-family: "Microsoft YaHei", "Microsoft YaHei UI", "Noto Sans SC", sans-serif;
+        }
+        /* The subtitle and the chip scale as a whole: their own font-size (9px, and the chip's 0.82 of
+           it) is written inline from the player's layout, and everything inside is in em of that.
+           The pinned window is resized rather than scaled, so it keeps the 9px base. */
+        /* Her line, centre-bottom over the world (docs/DESIGN_HUD_PHONE.html): pale words, a see-through
+           strip, and a waveform lying under the words. The name and "n / total" sit on their own row above
+           so neither moves while the line types; the line's box is sized from the whole sentence (inline,
+           from HudAvatar) and the words fill it from the left, so the centred line never slides. While a
+           tool runs the same strip shows the spinner, the tool and its dots instead. */
+        .subtitle {
+            position: fixed; left: 0; bottom: 84px; transform: none;
+            display: none; box-sizing: border-box; width: min(66vw, 80em); font-size: 9px;
+            flex-direction: row; align-items: center; justify-content: center;
+            padding: 0.6em 1.8em 0.75em;
+            color: rgba(255, 255, 255, 0.97); background: rgba(10, 14, 28, 0.42);
+            border-radius: 1.2em;
+        }
+        /* Status chip above the subtitle: thinking/looking up, or hearing the player (reference .chip). */
+        .hud-chip {
+            position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%);
+            display: none; align-items: center; gap: 0.61em; padding: 0.427em 1.098em; border-radius: 1.22em;
+            background: rgba(18, 20, 34, .78); border: 1px solid rgba(200, 216, 245, .18);
+            color: #a3aac2; font-size: 7.38px; line-height: 1.4; white-space: nowrap;
+        }
+        /* AUI's flex row can shrink the text span below its glyph run; retain its intrinsic measured width. */
+        #hudChipText { flex: 0 0 auto; }
+        .hud-chip-icon { width: 0.732em; height: 0.732em; background: #e8b65a; transform: rotate(45deg); animation: none; }
+        @keyframes hud-chip-twirl {
+            0% { transform: rotate(0deg) scale(.8); }
+            50% { transform: rotate(45deg) scale(1.1); }
+            100% { transform: rotate(90deg) scale(.8); }
+        }
+        .sub-wave { position: absolute; left: 1em; right: 1em; top: 2.4em; bottom: 0.4em; display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 0.45em; }
+        .sub-bar { display: block; flex: 0 0 auto; width: 0.42em; height: 0px; border-radius: 1px; background: rgba(232, 182, 90, 0.3); transform-origin: 50% 50%; transform: scaleY(0); }
+        .sub-speech { position: relative; display: flex; flex-direction: column; align-items: center; }
+        .sub-head { display: flex; flex-direction: row; flex: 0 0 auto; align-items: center; justify-content: center; gap: 0.6em; line-height: 1.35; white-space: nowrap; }
+        /* text-stroke is AUI's own outline (text-shadow is not supported): a dark rim keeps the words readable
+           over bright snow or sky as well as the dark strip. */
+        .subtitle-name { flex: 0 0 auto; flex-shrink: 0; font-size: 1.05em; font-weight: bold; color: rgba(240, 192, 104, 0.98); letter-spacing: 0.14em; white-space: nowrap; text-stroke: 1px rgba(8, 10, 20, 0.85); }
+        .subtitle-count { display: none; flex: 0 0 auto; flex-shrink: 0; font-size: 0.85em; padding: 0 0.55em; border-radius: 0.6em; color: rgba(255, 255, 255, 0.75); background: rgba(232, 182, 90, 0.18); white-space: nowrap; }
+        .subtitle-text { display: block; text-align: left; font-size: 1.6em; line-height: 1.55; white-space: pre; color: rgba(255, 255, 255, 0.97); text-stroke: 1px rgba(8, 10, 20, 0.85); }
+        .sub-tool { position: relative; display: none; flex-direction: row; align-items: center; gap: 0.6em; font-size: 1.3em; color: rgba(255, 255, 255, 0.95); text-stroke: 1px rgba(8, 10, 20, 0.85); }
+        .sub-tool .hud-chip-icon { flex: 0 0 auto; width: 0.6em; height: 0.6em; }
+        .sub-tool-tag { flex: 0 0 auto; color: rgba(232, 182, 90, 0.92); letter-spacing: 0.1em; font-size: 0.9em; white-space: nowrap; }
+        #hudSubtitleToolText { flex: 0 0 auto; white-space: nowrap; }
+
+        /* One key hint only (pin), and the hold-for-mouse controls that replace it.
+           Everything else the player does to the HUD is done by holding the mouse key
+           (default Alt) and clicking. Visibility and the hint's brightness are written
+           inline from HudAvatar: a class change does not recompute an element here.
+           The page keeps pointer-events: none throughout; HudMouseScreen hit-tests the
+           controls from Java, so the game never loses a click to this layer. */
+        .hud-hint { display: flex; align-items: center; gap: 0.45em; margin-left: auto; color: #a3aac2; font-size: 0.78em; line-height: 1.2; }
+        .subtitle-head .hud-hint { font-size: 1em; }
+        .hud-kbd {
+            display: flex; align-items: center; justify-content: center; box-sizing: border-box;
+            min-width: 1.7em; height: 1.7em; padding: 0 0.4em; border-radius: 0.4em;
+            color: #2f2b33; font-weight: bold; font-size: 0.82em; line-height: 1;
+            background: linear-gradient(#f7ebd0, #e8b65a);
+            border: 1px solid rgba(255,255,255,.5); border-bottom: 2px solid #a97c2c;
+            box-shadow: 0 0.15em 0.4em rgba(0,0,0,.3);
+        }
+        .hud-ctrls { display: none; align-items: center; gap: 0.3em; }
+        .hud-pin-head .hud-ctrls { margin-left: auto; }
+        .hud-ctrl {
+            display: flex; align-items: center; justify-content: center; box-sizing: border-box;
+            width: 1.9em; height: 1.9em; padding: 0; margin: 0; border-radius: 50%;
+            color: #eceef6; background: rgba(255,255,255,.06); border: 1px solid rgba(200, 216, 245, .18);
+        }
+        .hud-ctrl svg { width: 0.95em; height: 0.95em; }
+
+        /* The HUD's phone (docs/DESIGN_HUD_PHONE.html): a status bar with the game clock, the island and the
+           connection dot, then the tracked task, the last few lines as a terminal log and the live tool line.
+           It sizes to its content and never scrolls - the overlay has no stencil, so a scrolled list would
+           paint outside the screen - and the log keeps only what fits (HudAvatar.renderPinnedMessages).
+           Folded (P), only the status bar stays. Every state is written inline from HudAvatar. */
+        .hud-pin {
+            position: fixed; right: 12px; bottom: 12px; width: min(20.5vw, 20rem); display: none;
+            box-sizing: border-box; flex-direction: column; font-size: 9px;
+            padding: 0.4rem 0.5rem 0.3rem;
+            color: #ECEEF6; background: linear-gradient(180deg, rgba(36,42,60,0.92) 0%, rgba(24,28,46,0.90) 100%);
+            border: 1px solid rgba(232,182,90,0.32); border-radius: 14px;
+            box-shadow: 0 3px 14px rgba(0,0,0,0.34);
+        }
+        .hud-pin[data-side="right"] { right: 12px; left: auto; }
+        .hud-pin[data-side="left"] { left: 12px; right: auto; }
+        .ph-bar { position: relative; display: flex; flex: 0 0 auto; flex-direction: row; align-items: center; box-sizing: border-box; height: 2.4rem; padding: 0 0.25rem; border-bottom: 1px solid rgba(232,182,90,0.16); }
+        .ph-time { flex: 0 0 auto; font-size: 1.0rem; font-weight: 600; letter-spacing: 0.04em; color: #A3AAC2; }
+        .ph-sp { flex: 1 1 auto; }
+        .ph-dot { flex: 0 0 auto; width: 6px; height: 6px; border-radius: 50%; background: #9ACA9F; }
+        @keyframes ph-busy { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.25); } }
+        /* The island: wider with her name and a small waveform while she speaks, "looking" while a tool runs,
+           a small pill otherwise. Its width and left edge are written inline (no translate percentages). */
+        .ph-island {
+            position: absolute; top: 0.3rem; left: 50%; margin-left: -2.5rem; height: 1.8rem; width: 5rem; box-sizing: border-box;
+            display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 0.4rem;
+            padding: 0 0.7rem; border-radius: 999px; background: rgba(232,182,90,0.16); border: 1px solid rgba(232,182,90,0.16);
+        }
+        .ph-iwave { display: none; flex: 0 0 auto; flex-direction: row; align-items: center; gap: 0.13rem; height: 0.82rem; }
+        .ph-ibar { display: block; flex: 0 0 auto; width: 2px; height: 2px; border-radius: 1px; background: rgba(232,182,90,0.45); transform-origin: 50% 50%; transform: scaleY(1); }
+        .ph-itext { flex: 0 0 auto; font-size: 0.94rem; font-weight: 600; color: #F2D16B; white-space: nowrap; }
+        .ph-body { display: flex; flex: 1 0 auto; flex-direction: column; }
+        .ph-home { display: flex; flex: 0 0 auto; align-items: center; justify-content: center; height: 0.75rem; }
+        .ph-home-bar { display: block; width: 22px; height: 2px; border-radius: 1px; background: rgba(232,182,90,0.38); }
+
+        /* The tracked task: previous, current and next step only, so the window stays compact.
+           Shown inline from Java (also when nothing is tracked, as an honest empty state); the
+           reference's empty-element selector is not used because this engine evaluates it once at load
+           and never again. The three step rows are fixed in the markup; Java fills them and writes each
+           row's state inline (a class change would not be recomputed here). */
+        .hud-pin-task {
+            position: relative;
+            display: none; flex: 0 0 auto; flex-direction: column; padding: 0.45rem 0.6rem 0.48rem 0.55rem;
+            margin: 0.2rem 0 0.16rem;
+            border: 1px solid rgba(232, 182, 90, .24); border-left: 2px solid #e8b65a; border-radius: 0.65rem;
+            background: linear-gradient(180deg, rgba(232, 182, 90, .10) 0%, rgba(30, 36, 58, .82) 58%);
+            box-shadow: 0 4px 12px rgba(0,0,0,.32), 0 0 14px rgba(232, 182, 90, .10);
+            overflow-wrap: anywhere;
+        }
+        .pt-head { display: flex; align-items: center; gap: 0.4rem; font-size: 0.78rem; letter-spacing: 0.4px; color: #a3aac2; }
+        .pt-icon { width: 0.45rem; height: 0.45rem; background: #e8b65a; transform: rotate(45deg); }
+        .pt-n { margin-left: auto; font-family: "JetBrains Mono", "Cascadia Mono", Consolas, monospace; font-weight: bold; font-size: 0.88rem; color: #e8b65a; }
+        .pt-title { margin: 0.2rem 0 0.22rem; font-size: 0.98rem; font-weight: bold; line-height: 1.35; color: #eceef6; word-break: normal; }
+        .pt-bar { height: 3px; margin-bottom: 0.35rem; border-radius: 2px; background: rgba(255,255,255,.12); }
+        .pt-bar-fill { height: 3px; width: 0; border-radius: 2px; background: linear-gradient(180deg, #f1c97e 0%, #e8b65a 55%, #c9963e 100%); }
+        .pt-steps { position: relative; display: flex; flex-direction: column; gap: 0.12rem; }
+        /* The thin line that strings the stars together, behind them (left = row padding + half the star). */
+        .pt-rail { position: absolute; left: 0.7rem; top: 0.75rem; bottom: 0.75rem; width: 1px; background: rgba(200, 216, 245, .22); }
+        .pt-step { position: relative; display: flex; align-items: flex-start; gap: 0.4rem; padding: 0.14rem 0.3rem 0.14rem 0.2rem; border-radius: 0.4rem; border: 1px solid transparent; color: #a3aac2; font-size: 0.88rem; line-height: 1.35; }
+        .pt-mk { position: relative; flex: 0 0 auto; display: flex; align-items: center; justify-content: center; width: 1rem; height: 1.26rem; }
+        .pt-mk-v, .pt-mk-c { display: flex; align-items: center; justify-content: center; }
+        .pt-mk svg { width: 0.95rem; height: 0.95rem; }
+        .pt-body { flex: 0 0 auto; display: flex; flex-direction: column; min-width: 0; }
+        .pt-line1 { display: flex; align-items: flex-start; gap: 0.35rem; }
+        .pt-tx { flex: 0 0 auto; min-width: 0; word-break: break-all; }
+        .pt-v { display: none; flex: 0 0 auto; padding: 0 0.4rem; border-radius: 0.3rem; font-size: 0.78rem; line-height: 1.5; color: #9db8e6; background: rgba(157,184,230,.16); }
+        .pt-c { flex: 0 0 auto; margin-left: auto; padding: 0 0.36rem; border-radius: 0.35rem; font-family: "JetBrains Mono", "Cascadia Mono", Consolas, monospace; font-weight: bold; font-size: 0.8rem; line-height: 1.45; color: #8fb4e6; background: rgba(143,180,230,0.14); border: 1px solid rgba(143,180,230,0.26); white-space: nowrap; }
+        .pt-meta { display: none; flex-direction: column; align-items: flex-start; gap: 0.16rem; margin-top: 0.2rem; min-width: 0; }
+        .pt-field { display: none; padding: 0.08rem 0.36rem; border-radius: 0.32rem; font-size: 0.78rem; line-height: 1.38; font-weight: 600; word-break: break-all; box-sizing: border-box; }
+        .pt-mini { display: none; height: 2px; margin-top: 0.3rem; border-radius: 1px; background: rgba(255,255,255,.12); }
+        .pt-mini-fill { height: 2px; width: 0; border-radius: 1px; background: linear-gradient(180deg, #b8cdf0 0%, #9db8e6 55%, #7f9bcc 100%); }
+        .pt-more, .pt-status, .pt-empty, .pt-empty-hint { display: none; margin-top: 0.15rem; font-size: 0.78rem; color: #a3aac2; }
+        .pt-more, .pt-status { padding-left: 1.75rem; }
+        .pt-status { color: #7fd19b; }
+        .pt-empty { color: #eceef6; font-size: 0.9rem; }
+
+        /* Command Deck State A Goal Strip & State B Deck Ribbon */
+        .pin-deck-top-edge, .wing-top-edge { display: none; position: absolute; top: 0; left: 14px; right: 14px; height: 1px; background: rgba(242, 209, 107, 0.50); pointer-events: none; }
+        .pin-deck-ribbon {
+            display: none; flex: 0 0 auto; align-items: center; height: 30px; padding: 0 10px; margin: 0.25rem 0 0;
+            border-radius: 8px; background: linear-gradient(180deg, rgba(242, 209, 107, 0.08), rgba(30, 36, 58, 0.8));
+            border: 1px solid rgba(200, 216, 245, 0.14);
+        }
+        .pin-goal {
+            display: none; flex: 0 0 auto; flex-direction: column; padding: 0.4rem 0.6rem 0.44rem 0.55rem;
+            margin: 0.2rem 0 0.1rem; border-radius: 0.6rem;
+            border: 1px solid rgba(242, 209, 107, 0.24); border-left: 2px solid #f2d16b;
+            background: linear-gradient(180deg, rgba(242, 209, 107, 0.10) 0%, rgba(30, 36, 58, 0.82) 58%);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.30), 0 0 14px rgba(242, 209, 107, 0.10);
+        }
+        .pin-goal-row1 { display: flex; align-items: center; height: 11px; }
+        .pin-goal-line { margin-left: 4px; font-size: 0.78rem; color: #a3aac2; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+        .pin-goal-ratio { flex: 0 0 auto; margin-left: auto; font-family: "JetBrains Mono", "Cascadia Mono", Consolas, monospace; font-size: 0.88rem; font-weight: bold; color: #f2d16b; }
+        .pin-goal-title { margin-top: 2px; font-size: 0.95rem; font-weight: bold; color: #eceef6; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+        .pin-goal-bar { margin-top: 3px; height: 3px; border-radius: 2px; background: rgba(255,255,255,0.12); overflow: hidden; }
+        .pin-goal-fill { height: 100%; width: 0%; border-radius: 2px; background: linear-gradient(180deg, #f7df8e 0%, #f2d16b 55%, #d9b44a 100%); }
+        .pin-goal-empty { display: none; font-size: 0.85rem; color: #a3aac2; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+        .msg-meta { display: inline; flex: 0 0 auto; }
+        .msg-time { display: none; flex: 0 0 auto; margin-left: auto; font-family: "JetBrains Mono", "Cascadia Mono", Consolas, monospace; font-size: 0.85rem; color: #8d93a8; }
+
+        .notice-latest-preview {
+            display: none; flex: 0 0 auto; flex-direction: column; gap: 1px; padding: 3px 6px; margin: 0.18rem 0 0;
+            border-radius: 5px; background: rgba(232, 182, 90, 0.12); border: 1px solid rgba(232, 182, 90, 0.32); border-left: 2px solid #e8b65a;
+        }
+        .notice-latest-row1 { display: flex; flex-direction: row; align-items: center; min-width: 0; }
+        .notice-latest-hint { font-size: 0.72rem; line-height: 1.25; color: #a3aac2; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+        .notice-cap-label { margin-left: 2px; font-size: 0.78rem; color: #cfd4e6; flex: 0 0 auto; font-weight: normal; }
+        .notice-dock-idle { display: none; font-size: 0.82rem; color: #8d93a8; flex: 0 0 auto; }
+
+        /* Right Wing (#deckRightWing) */
+        .deck-right-wing {
+            position: fixed; display: none; box-sizing: border-box; flex-direction: column;
+            font-size: 9px; font-family: "Microsoft YaHei", "Microsoft YaHei UI", "Noto Sans SC", sans-serif;
+            color: #ECEEF6; border-radius: 14px; border: 1px solid rgba(232, 182, 90, 0.32);
+            background: linear-gradient(180deg, rgba(36, 42, 60, 0.92) 0%, rgba(24, 28, 46, 0.90) 100%);
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.30);
+            transform-origin: 100% 50%;
+        }
+
+        /* The log: the last few lines, "你 ›" / her name "›" and the words, at most two lines each, no scroll. */
+        .hud-pin-list { display: flex; flex: 1 0 auto; flex-direction: column; justify-content: flex-start; gap: 0.25rem; padding: 0.25rem 0.2rem 0.15rem; }
+        .hud-pin-loading { display: none; }
+        .hud-pin-message { display: flex; flex-direction: row; align-items: flex-start; gap: 0.35rem; font-size: 0.85rem; line-height: 1.55; color: #a3aac2; }
+        .hud-pin-message-who { flex: 0 0 auto; white-space: nowrap; }
+        .hud-pin-message.user .hud-pin-message-who { color: #9db8e6; }
+        .hud-pin-message.assistant .hud-pin-message-who { color: #e8b65a; }
+        /* The row's text lives in a child with a numeric width (see HudAvatar.createPinnedMessage). */
+        .hud-pin-message-text { display: block; flex: 0 0 auto; white-space: pre-wrap; word-break: break-all; color: #c9cee0; }
+        /* A tool running: the live terminal line, a spinner, the tool and its dots (HudAvatar.renderPinWorking). */
+        .hud-pin-working {
+            display: none; flex: 0 0 auto; flex-direction: row; align-items: center; gap: 0.45rem;
+            padding: 0.15rem 0.2rem 0.1rem; font-size: 0.85rem; line-height: 1.55; color: #9db8e6;
+        }
+        .hud-pin-working .hud-chip-icon { flex: 0 0 auto; width: 0.55rem; height: 0.55rem; background: #9db8e6; }
+        .ph-wtag { flex: 0 1 auto; min-width: 0; overflow: hidden; color: #e8b65a; white-space: nowrap; }
+        #pinWorkingText { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; }
+
+        /* ---- Notice dock (HudNoticeDock; design: docs/DESIGN_HUD_NOTICE_DOCK.html) ----
+           One movable window for new knowledge cards, completed quests and goals, and rewards that need
+           attention: the dock counts what is unread by kind, the toast is the short notice that shrinks into
+           it, and the list opens from it while the HUD mouse key is held. Position, size (font-size),
+           visibility, opacity and transform are all written inline from Java; no state classes. */
+        .notice-dock, .notice-list, .notice-toast {
+            position: fixed; display: none; box-sizing: border-box; font-size: 9px;
+            font-family: "Microsoft YaHei", "Microsoft YaHei UI", "Noto Sans SC", sans-serif;
+            color: #eceef6; background: rgba(24, 30, 44, .86); border: 1px solid rgba(200, 216, 245, .18);
+        }
+        .notice-dock {
+            flex-direction: row; align-items: center; gap: 0.45em; height: 2em;
+            padding: 0 0.65em 0 0.5em; border-radius: 1em; white-space: nowrap;
+        }
+        .notice-bell { flex: 0 0 auto; width: 0.6em; height: 0.6em; background: #e8b65a; transform: rotate(45deg); }
+        #noticeDockLabel { display: none; flex: 0 0 auto; color: #a3aac2; font-size: 0.9em; }
+        .notice-count { display: none; flex: 0 0 auto; flex-direction: row; align-items: center; gap: 0.25em; font-weight: bold; }
+        .notice-dot { flex: 0 0 auto; width: 0.55em; height: 0.55em; }
+        #noticeCountCard .notice-dot { background: #e8b65a; border-radius: 0.1em; }
+        #noticeCountQuest .notice-dot { background: #7fd19b; border-radius: 50%; }
+        #noticeCountGoal .notice-dot { background: #f2d16b; transform: rotate(45deg); }
+        #noticeCountWarn .notice-dot { background: #ee8a95; border-radius: 0.1em; }
+        #noticeNumCard { color: #e8b65a; } #noticeNumQuest { color: #7fd19b; }
+        #noticeNumGoal { color: #f2d16b; } #noticeNumWarn { color: #ee8a95; }
+        .notice-list {
+            flex-direction: column; gap: 0.15em; width: 18em; padding: 0.9rem; border-radius: 14px;
+            border: 1px solid rgba(232, 182, 90, 0.32);
+            background: linear-gradient(180deg, rgba(36, 42, 60, 0.92) 0%, rgba(24, 28, 46, 0.90) 100%);
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.30);
+            transform-origin: 100% 50%;
+        }
+        .notice-list-head {
+            display: flex; align-items: center; gap: 0.45em; padding: 0 0.3em 0.4em;
+            border-bottom: 1px solid rgba(200, 216, 245, .14); color: #a3aac2; font-size: 0.8em;
+        }
+        .notice-list-head .pt-icon { background: #e8b65a; }
+        #noticeListTitle { flex: 0 0 auto; min-width: 0; color: #eceef6; font-weight: bold; }
+        .notice-list-badge {
+            display: none; flex: 0 0 auto; align-items: center; justify-content: center;
+            height: 16px; padding: 0 6px; border-radius: 8px; background: #e8b65a; color: #2f2b33;
+            font-family: "JetBrains Mono", "Cascadia Mono", Consolas, monospace; font-weight: bold; font-size: 10px;
+        }
+        .notice-list-close {
+            display: none; flex: 0 0 auto; align-items: center; justify-content: center;
+            margin-left: auto; width: 20px; height: 20px; border-radius: 6px; color: #a3aac2; font-size: 14px;
+        }
+        .notice-tabs { display: flex; flex: 0 0 auto; gap: 4px; margin-top: 6px; }
+        .notice-tab {
+            display: flex; align-items: center; justify-content: center; flex: 1 1 0; height: 26px;
+            padding: 0 6px; border-radius: 7px; color: #a3aac2;
+            background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(200, 216, 245, 0.14);
+        }
+        .notice-tab-num {
+            display: flex; align-items: center; justify-content: center; flex: 0 0 auto;
+            margin-left: 5px; height: 14px; padding: 0 5px; border-radius: 7px;
+            font-family: "JetBrains Mono", "Cascadia Mono", Consolas, monospace; font-size: 9.5px;
+            background: rgba(255, 255, 255, 0.08); color: #cfd4e6;
+        }
+        #noticeRows { display: flex; flex: 1 1 0; flex-direction: column; gap: 4px; margin-top: 8px; }
+        .notice-row {
+            display: flex; align-items: center; gap: 8px; box-sizing: border-box;
+            padding: 6px 8px; border-radius: 8px;
+            background: rgba(30, 36, 58, 0.78); border: 1px solid rgba(200, 216, 245, 0.12);
+        }
+        .notice-row-icon {
+            display: flex; align-items: center; justify-content: center; flex: 0 0 auto;
+            width: 26px; height: 26px; border-radius: 6px;
+        }
+        .notice-row-text { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; overflow: hidden; }
+        .notice-row-title { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #eceef6; font-weight: bold; }
+        .notice-row-sub { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #a3aac2; margin-top: 2px; }
+        .notice-row-chips { display: flex; align-items: center; flex-wrap: nowrap; margin-top: 3px; height: 14px; }
+        .notice-cat-tag { flex: 0 0 auto; padding: 0 5px; border-radius: 3px; font-size: 9.5px; }
+        .notice-rw-pill {
+            flex: 0 0 auto; margin-left: 4px; padding: 0 5px; border-radius: 7px; font-size: 9.5px;
+            color: #e79bc4; background: rgba(231, 155, 196, 0.12); border: 1px solid rgba(231, 155, 196, 0.40);
+        }
+        .notice-row-right {
+            flex: 0 0 auto; width: 46px; margin-left: auto; display: flex; flex-direction: column;
+            align-items: flex-end; justify-content: space-between;
+        }
+        .notice-row-right-top { display: flex; align-items: center; }
+        .notice-unread-dot { width: 6px; height: 6px; border-radius: 3px; margin-right: 4px; flex: 0 0 auto; }
+        .notice-row-age { flex: 0 0 auto; color: #a3aac2; font-family: "JetBrains Mono", "Cascadia Mono", Consolas, monospace; font-size: 10px; }
+        .notice-empty {
+            display: none; flex: 1 1 0; flex-direction: column; align-items: center; justify-content: center;
+        }
+        .card-item-icon { display: block; width: 1.3em; height: 1.3em; }
+        .card-icon-fallback { width: 0.55em; height: 0.55em; background: #e8b65a; transform: rotate(45deg); }
+        .notice-list-foot {
+            display: flex; align-items: center; justify-content: space-between; margin-top: 8px; padding: 8px 4px 0;
+            border-top: 1px solid rgba(200, 216, 245, .12); color: #a3aac2; font-size: 0.9em;
+        }
+        #noticeClear {
+            display: flex; align-items: center; justify-content: center; flex: 0 0 auto; min-width: 98px; white-space: nowrap; height: 24px; padding: 0 14px;
+            border-radius: 6px; color: #e8b65a; border: 1px solid rgba(232, 182, 90, 0.50);
+        }
+        .notice-toast {
+            flex-direction: column; gap: 0.3em; width: 15.5em; padding: 0.6em 0.75em 0.65em; border-radius: 0.8em;
+            border: 1px solid #e8b65a; box-shadow: 0 0.6em 1.6em rgba(0,0,0,.35); opacity: 0;
+        }
+        .notice-toast-k { display: flex; align-items: center; gap: 0.45em; color: #e8b65a; font-size: 0.76em; letter-spacing: 0.12em; }
+        #noticeToastMark { flex: 0 0 auto; width: 0.7em; height: 0.7em; background: #e8b65a; }
+        #noticeToastQueue { margin-left: auto; color: #a3aac2; letter-spacing: 0; }
+        .notice-toast-b { display: flex; align-items: center; gap: 0.55em; }
+        #noticeToastIcon { display: none; align-items: center; justify-content: center; flex: 0 0 auto; width: 1.5em; height: 1.5em; }
+        .notice-toast-t { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; }
+        #noticeToastTitle { display: block; width: 100%; font-size: 1.05em; font-weight: bold; line-height: 1.35; white-space: normal; word-break: break-all; }
+        #noticeToastSub { display: none; width: 100%; color: #a3aac2; font-size: 0.78em; line-height: 1.4; white-space: normal; word-break: break-all; }
+        #noticeToastRewards { display: none; flex-direction: row; flex-wrap: wrap; gap: 0.3em; }
+        /* In the phone (HUD phone phase 2): the dock is the chip row above the home bar. HudNoticeDock no longer
+           positions it; the toast becomes a banner dropping from under the island, the list opens beside the
+           picked-up phone. */
+        #noticeDock {
+            position: relative; flex: 0 0 auto; align-self: flex-start; height: 1.9em; margin: 0.2rem 0 0.05rem;
+            padding: 0 0.1em; gap: 0.35em; background: transparent; border: 0; border-radius: 0;
+        }
+        #noticeDock .notice-count {
+            height: 16px; padding: 0 6px 0 5px; border-radius: 8px;
+        }
+        .notice-points {
+            display: none; flex: 0 0 auto; flex-direction: row; align-items: center; gap: 0.25em;
+            height: 16px; padding: 0 6px 0 5px; border-radius: 999px; font-weight: bold;
+            background: rgba(242, 209, 107, 0.14); border: 1px solid rgba(242, 209, 107, 0.44);
+        }
+        .notice-points-dot {
+            flex: 0 0 auto; width: 0.5em; height: 0.5em; background: #f2d16b; transform: rotate(45deg);
+        }
+        #noticePointsNum {
+            display: inline-block; color: #f2d16b;
+            font-family: "JetBrains Mono", "Cascadia Mono", Consolas, monospace; font-weight: bold;
+        }
+        #noticeCountCard { background: rgba(232, 182, 90, 0.12); border: 1px solid rgba(232, 182, 90, 0.42); }
+        #noticeCountQuest { background: rgba(127, 209, 155, 0.12); border: 1px solid rgba(127, 209, 155, 0.42); }
+        #noticeCountGoal { background: rgba(242, 209, 107, 0.12); border: 1px solid rgba(242, 209, 107, 0.42); }
+        #noticeCountWarn { background: rgba(238, 138, 149, 0.12); border: 1px solid rgba(238, 138, 149, 0.42); }
+        .ph-compose { display: none; flex: 0 0 auto; width: 100%; align-self: stretch; height: 3.2rem; }
+        .hud-dim {
+            position: fixed; left: 0; top: 0; right: 0; bottom: 0; display: none; opacity: 1;
+            background: rgba(6, 8, 16, 0.000);
+        }
+        #hudPin { transform-origin: 0px 0px; }
+        .notice-reward { flex: 0 0 auto; padding: 0.05em 0.45em; border-radius: 0.6em; border: 1px solid rgba(231,155,196,.5); color: #e79bc4; font-size: 0.74em; }
+
+        /* ---- Floating message box (HUD composer; design: docs/DESIGN_HUD_COMPOSER.html) ----
+           Shown while the HUD mouse key is held; parked half-transparent while it holds a draft; otherwise
+           it counts down and fades. Clicking it opens HudComposeScreen, which draws the real text field in
+           the same place. Placement, opacity and the countdown width are written inline from Java. */
+        .hud-compose {
+            position: fixed; display: none; box-sizing: border-box; flex-direction: row; align-items: center; gap: 0.6em;
+            height: 2.8em; padding: 0 0.9em 0 0.5em; font-size: 9px; border-radius: 12px;
+            font-family: "Microsoft YaHei", "Microsoft YaHei UI", "Noto Sans SC", sans-serif;
+            color: #ECEEF6; background: linear-gradient(180deg, rgba(36, 42, 60, 0.92) 0%, rgba(24, 28, 46, 0.90) 100%);
+            border: 1px solid rgba(232, 182, 90, 0.32);
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.30); overflow: hidden;
+            transform-origin: 50% 100%;
+        }
+        .notice-row, .notice-tab, #noticeClear, #noticeListClose,
+        #btnTogglePinGoal, #btnTogglePinTask, #btnTogglePinChat, #btnOpenGoals, #btnOpenTasks,
+        #goalNode0, #goalNode1, #goalNode2, #goalNode3, #hudComposeAdd, #hudCompose {
+            transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .hud-compose-add {
+            position: relative; display: flex; align-items: center; justify-content: center; flex: 0 0 auto;
+            width: 1.9em; height: 1.9em; border-radius: 8px; box-sizing: border-box;
+            background: rgba(232,182,90,0.12); border: 1px solid rgba(232,182,90,0.55); color: #e8b65a;
+        }
+        /* A vector plus, as on the pin's controls; the two absolutely placed bars it replaced did not draw. */
+        .hud-compose-add svg { flex: 0 0 auto; display: block; width: 0.95em; height: 0.95em; pointer-events: none; }
+        #hudComposeRefs { display: none; flex: 0 0 auto; padding: 0.1em 0.5em; border-radius: 0.7em; background: rgba(157,184,230,.18); color: #9db8e6; font-size: 0.82em; }
+        #hudComposeText { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 1em; }
+        #hudComposeHint { flex: 0 0 auto; color: #a3aac2; font-size: 0.78em; }
+        #hudComposeTimer { position: absolute; left: 1.2em; bottom: 0; height: 2px; width: 0; background: #e8b65a; border-radius: 1px; }
+
+        /* In-game layout editing (HudLayoutScreen): a handle on each movable widget's bottom-right corner
+           and a toolbar at the top. Shown inline from HudAvatar only while editing; hit-tested from Java. */
+        .hud-handle {
+            display: none; position: absolute; right: -6px; bottom: -6px; width: 12px; height: 12px;
+            box-sizing: border-box; border-radius: 3px; background: #e8b65a; border: 2px solid #2f2b33;
+        }
+        .hud-editbar {
+            position: fixed; left: 50%; top: 14px; transform: translateX(-50%); display: none;
+            flex-direction: column; align-items: stretch; gap: 6px; padding: 6px 8px 6px 14px; border-radius: 14px; font-size: 9px;
+            width: min(94vw, 64rem); box-sizing: border-box;
+            color: #a3aac2; background: rgba(18, 20, 34, .9); border: 1px solid rgba(232, 182, 90, .55);
+            box-shadow: 0 8px 20px rgba(0,0,0,.4); white-space: normal;
+        }
+        .hud-editbar b { color: #e8b65a; font-weight: bold; }
+        #hudEditHint { flex: 0 0 auto; width: 100%; min-width: 0; }
+        .hud-editbar b, .hud-editbar button { flex: 0 0 auto; }
+        .hud-edit-actions { display: flex; flex-direction: row; justify-content: flex-end; gap: 6px; width: 100%; }
+        .hud-edit-btn {
+            display: flex; align-items: center; justify-content: center; box-sizing: border-box;
+            height: 20px; padding: 0 10px; border-radius: 10px; font-size: 9px;
+            color: #eceef6; background: rgba(255,255,255,.08); border: 1px solid rgba(200, 216, 245, .25);
+        }
+        .hud-edit-btn.primary { color: #2f2b33; background: #e8b65a; border: 1px solid #e8b65a; font-weight: bold; }
+        #noticeNumCard, #noticeNumQuest, #noticeNumGoal, #noticeNumWarn { display: inline-block; }
+    </style>
+    <style id="aui-notice-beam-css">
+        /* ===== NoticeBeam Static Pool · AUI 1.2.7-safe CSS (no z-index, no negative offsets, no blur/mix-blend FBOs) ===== */
+        .nb-stage { position: fixed; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; display: none; }
+        .nb-umbra { position: absolute; width: 96px; height: 96px; border-radius: 48px; background-color: rgba(6, 8, 16, 0.28); box-shadow: 0 0 22px 10px rgba(6, 8, 16, 0.24); display: none; }
+        .nb-halo { position: absolute; width: 68px; height: 68px; border-radius: 34px; display: none; }
+        .nb-ring { position: absolute; width: 60px; height: 60px; border-radius: 30px; box-sizing: border-box; display: none; }
+        .nb-dot { position: absolute; width: 3px; height: 3px; border-radius: 1.5px; transform-origin: 50% 50%; display: none; }
+        .nb-orbit { position: absolute; width: 116px; height: 116px; transform-origin: 50% 50%; display: none; }
+        .nb-orbit svg { position: absolute; left: 0; top: 0; width: 116px; height: 116px; display: block; }
+        .nb-emblem { position: absolute; width: 56px; height: 56px; transform-origin: 50% 50%; display: none; }
+        .nb-swing { position: absolute; left: 0; top: 0; width: 56px; height: 56px; transform-origin: 50% 30%; }
+        .nb-swing svg { position: absolute; left: 0; top: 0; width: 56px; height: 56px; display: none; }
+        .nb-swing item-icon { position: absolute; left: 15px; top: 15px; width: 26px; height: 26px; display: none; }
+        .nb-photon { position: absolute; width: 12px; height: 12px; border-radius: 6px; transform-origin: 50% 50%; display: none; }
+        .nb-flare { position: absolute; width: 48px; height: 1.5px; border-radius: 1px; transform-origin: 50% 50%; display: none; }
+        .nb-capwrap { position: absolute; width: 420px; transform-origin: 50% 50%; display: none; justify-content: center; }
+        .nb-cap { display: flex; flex-direction: column; align-items: center; padding: 5px 13px 6px; border-radius: 10px;
+          background-color: rgba(16, 20, 34, 0.86);
+          background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 55%);
+          border: 1px solid rgba(200, 216, 245, 0.18); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.38);
+          font-family: "Microsoft YaHei", "Microsoft YaHei UI", "Noto Sans SC", sans-serif; }
+        .nb-tag { display: flex; align-items: center; height: 12px; font-size: 9px; letter-spacing: 1.5px; flex: 0 0 auto; }
+        .nb-tag .nb-pip { display: block; width: 5px; height: 5px; margin-right: 5px; flex: 0 0 auto; }
+        .nb-tag b { font-family: "JetBrains Mono", "Cascadia Mono", Consolas, monospace; font-weight: 600; margin-left: 6px; color: rgba(236, 238, 246, 0.62); letter-spacing: 1px; }
+        .nb-title { display: flex; align-items: center; height: 19px; font-size: 13px; font-weight: 600; color: #eceef6; white-space: nowrap; flex: 0 0 auto; }
+        .nb-sub { display: flex; align-items: center; height: 14px; font-size: 10px; color: #a3aac2; white-space: nowrap; flex: 0 0 auto; }
+        .nb-rw { display: none; gap: 4px; margin-top: 3px; flex: 0 0 auto; }
+        .nb-rw span { display: none; align-items: center; height: 14px; padding: 0 6px; border-radius: 7px; font-size: 9px; color: #e79bc4; border: 1px solid rgba(231, 155, 196, 0.5); flex: 0 0 auto; }
+        .nb-mix { display: none; gap: 8px; height: 19px; align-items: center; flex: 0 0 auto; }
+        .nb-mix span { display: none; align-items: center; font-size: 12px; font-weight: 600; flex: 0 0 auto; }
+        .nb-mix .nb-pip { display: block; width: 6px; height: 6px; margin-right: 4px; flex: 0 0 auto; }
+        .nb-seg { position: absolute; transform-origin: 0 50%; display: none; }
+        .nb-core { position: absolute; height: 2px; transform-origin: 0 50%; display: none; }
+        .nb-head { position: absolute; width: 10px; height: 10px; border-radius: 5px; transform-origin: 50% 50%; display: none; }
+        .nb-glint { position: absolute; width: 14px; height: 1.5px; border-radius: 1px; transform-origin: 50% 50%; display: none; }
+        .nb-ripple { position: absolute; box-sizing: border-box; transform-origin: 50% 50%; display: none; }
+        .nb-flash { position: absolute; width: 30px; height: 30px; border-radius: 15px; display: none; }
+    </style>
+</head>
+<body>
+<!-- Dims the screen while the phone is picked up: a flat colour whose opacity HudAvatar.drawPick writes each frame. -->
+<div class="hud-dim" id="hudDim" style="display:none"></div>
+<div class="hud corner-bottom-right" id="hud">
+    <div class="bubble" id="bubble"><span class="who" id="who"></span><span id="line"></span></div>
+    <div class="avatar" id="frame">
+        <div class="avatar-empty" id="empty">立绘位</div>
+        <canvas id="portrait" width="1" height="1" style="display:none;"></canvas>
+        <!-- Unread count. Inside the frame rather than overhanging it: the frame clips
+             its children, so a badge hung outside would be cut off. Shown and filled
+             from Java with inline styles (see HudAvatar), because a class change does
+             not recompute an element's style on this engine. -->
+        <div class="badge" id="badge"></div>
+        <!-- Mic state dot, same inline-style mechanics as the badge. Four states, all
+             set from Java: green while the always-on listener is ready and will hear
+             you, yellow and breathing while a voice is actually being captured, red
+             steady for a reply's whole length (its synthesis gaps included, so the
+             quiet seconds read as "still answering"), hidden when the microphone is
+             closed. -->
+        <div class="mic" id="mic"></div>
+    </div>
+</div>
+<!-- The subtitle and the phone are filled from HudAvatar. No whitespace between the subtitle's children, so no text node can add a stray line. -->
+<div class="subtitle" id="hudSubtitle"><div class="sub-wave" id="hudSubtitleWave"><span class="sub-bar"></span><span class="sub-bar"></span><span class="sub-bar"></span><span class="sub-bar"></span><span class="sub-bar"></span><span class="sub-bar"></span><span class="sub-bar"></span><span class="sub-bar"></span><span class="sub-bar"></span><span class="sub-bar"></span><span class="sub-bar"></span><span class="sub-bar"></span><span class="sub-bar"></span><span class="sub-bar"></span><span class="sub-bar"></span><span class="sub-bar"></span><span class="sub-bar"></span><span class="sub-bar"></span><span class="sub-bar"></span><span class="sub-bar"></span></div><div class="sub-speech" id="hudSubtitleSpeech"><div class="sub-head"><b class="subtitle-name" id="hudSubtitleName"></b><span class="subtitle-count" id="hudSubtitleCount"></span></div><div class="subtitle-text" id="hudSubtitleText"></div></div><div class="sub-tool" id="hudSubtitleTool"><span class="hud-chip-icon" id="hudSubtitleToolIcon"></span><span class="sub-tool-tag" id="hudSubtitleToolTag"></span><span id="hudSubtitleToolText"></span></div><div class="hud-handle" id="hudSubtitleHandle"></div></div>
+<div class="hud-chip" id="hudChip"><span class="hud-chip-icon" id="hudChipIcon"></span><span id="hudChipText"></span><div class="hud-handle" id="hudChipHandle"></div></div>
+<div class="hud-editbar" id="hudEditBar"><b id="hudEditTitle"></b><span id="hudEditHint"></span><div class="hud-edit-actions"><button type="button" class="hud-edit-btn" id="hudEditReset"></button><button type="button" class="hud-edit-btn" id="hudEditCancel"></button><button type="button" class="hud-edit-btn primary" id="hudEditDone"></button></div></div>
+<!-- Paint order (zero z-index): #hudDim < #hud < #hudSubtitle < #hudChip < #hudEditBar < #hudPin < #noticeList < #noticeToast < #nbStage. -->
+<aside class="hud-pin" id="hudPin">
+    <div class="pin-deck-top-edge" id="pinDeckTopEdge" style="display:none"></div>
+    <div class="ph-bar" id="pinHead"><span class="ph-time" id="pinClock"></span><span class="ph-sp"></span><span class="ph-dot" id="pinDot"></span><div class="ph-island" id="pinIsland"><div class="ph-iwave" id="pinIslandWave"><span class="ph-ibar"></span><span class="ph-ibar"></span><span class="ph-ibar"></span><span class="ph-ibar"></span><span class="ph-ibar"></span><span class="ph-ibar"></span><span class="ph-ibar"></span><span class="ph-ibar"></span><span class="ph-ibar"></span></div><span class="ph-itext" id="pinIslandText"></span></div></div>
+    <div class="ph-body" id="pinBody">
+    <div id="pinCornerToggles" style="display:none;align-items:center;height:24px;padding:0 8px;margin-bottom:6px;border-radius:7px;background:rgba(255,255,255,0.03);border:1px solid rgba(200,216,245,0.12);flex:0 0 auto;"><span id="pinCornerToggleLabel" style="color:#a3aac2;font-size:10px;flex:0 0 auto;white-space:nowrap;">常驻显示</span><div style="margin-left:auto;display:flex;align-items:center;gap:5px;flex:0 0 auto;"><div id="btnTogglePinGoal" style="height:18px;padding:0 7px;border-radius:5px;font-size:10px;display:flex;align-items:center;justify-content:center;white-space:nowrap;flex:0 0 auto;">◆ 目标·开</div><div id="btnTogglePinTask" style="height:18px;padding:0 7px;border-radius:5px;font-size:10px;display:flex;align-items:center;justify-content:center;white-space:nowrap;flex:0 0 auto;">✦ 任务·开</div><div id="btnTogglePinChat" style="height:18px;padding:0 7px;border-radius:5px;font-size:10px;display:flex;align-items:center;justify-content:center;white-space:nowrap;flex:0 0 auto;">▸ 对话·开</div></div></div>
+    <div class="pin-deck-ribbon" id="pinDeckRibbon" style="display:none"><svg viewBox="0 0 20 20" width="9" height="9" fill="#f2d16b" style="flex:0 0 auto;"><path d="M10 1 19 10 10 19 1 10Z"></path></svg><span id="ribGoal" style="margin-left:5px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#eceef6;"></span><span id="ribGoalRatio" style="flex:0 0 auto;margin-left:auto;font-family:'JetBrains Mono','Cascadia Mono',Consolas,monospace;font-weight:700;color:#f2d16b;"></span><span style="flex:0 0 auto;width:1px;height:14px;margin:0 8px;background:rgba(200,216,245,0.2);"></span><svg viewBox="0 0 20 20" width="9" height="9" fill="#e8b65a" style="flex:0 0 auto;"><path d="M10 0 12.6 7.4 20 10 12.6 12.6 10 20 7.4 12.6 0 10 7.4 7.4Z"></path></svg><span id="ribTask" style="margin-left:5px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#eceef6;"></span><span id="ribTaskRatio" style="flex:0 0 auto;margin-left:auto;font-family:'JetBrains Mono','Cascadia Mono',Consolas,monospace;font-weight:700;color:#e8b65a;"></span><span style="flex:0 0 auto;margin-left:5px;color:#a3aac2;font-size:11px;">›</span></div>
+    <div class="pin-goal" id="pinGoal"><div class="pin-goal-row1" id="pinGoalRow1"><svg id="pinGoalIcon" viewBox="0 0 20 20" width="8" height="8" fill="#f2d16b" style="flex:0 0 auto;"><path d="M10 1 19 10 10 19 1 10Z"></path></svg><span class="pin-goal-line" id="pinGoalLine"></span><span class="pin-goal-ratio" id="pinGoalRatio"></span></div><div class="pin-goal-title" id="pinGoalTitle"></div><div class="pin-goal-bar" id="pinGoalBar"><div class="pin-goal-fill" id="pinGoalFill"></div></div><div class="pin-goal-empty" id="pinGoalEmpty"></div></div>
+    <div class="hud-pin-task" id="pinTask"><div class="pt-head"><span class="pt-icon"></span><span id="pinTaskHeading"></span><span class="pt-n" id="pinTaskCount"></span></div><div class="pt-title" id="pinTaskTitle"></div><div class="pt-bar" id="pinTaskBar"><div class="pt-bar-fill" id="pinTaskBarFill"></div></div><div class="pt-steps" id="pinTaskSteps"><div class="pt-rail" id="pinTaskRail"></div><div class="pt-step" id="ptRow0" style="display:none"><span class="pt-mk"><span class="pt-mk-v" id="ptMk0Done" style="display:none"><span class="pt-mk-c"><svg viewBox="0 0 20 20" width="10" height="10" fill="currentColor" stroke="none" aria-hidden="true"><path d="M 10 1 L 12.3 7.7 L 19 10 L 12.3 12.3 L 10 19 L 7.7 12.3 L 1 10 L 7.7 7.7 Z"></path></svg></span></span><span class="pt-mk-v" id="ptMk0Now" style="display:none"><span class="pt-mk-c"><svg viewBox="0 0 20 20" width="10" height="10" fill="currentColor" stroke="none" aria-hidden="true"><path d="M 10 1 L 12.3 7.7 L 19 10 L 12.3 12.3 L 10 19 L 7.7 12.3 L 1 10 L 7.7 7.7 Z"></path></svg></span></span><span class="pt-mk-v" id="ptMk0Later"><span class="pt-mk-c"><svg viewBox="0 0 20 20" width="10" height="10" fill="currentColor" stroke="none" aria-hidden="true"><path d="M 10 1 L 12.3 7.7 L 19 10 L 12.3 12.3 L 10 19 L 7.7 12.3 L 1 10 L 7.7 7.7 Z"></path></svg></span></span></span><div class="pt-body" id="ptBody0"><div class="pt-line1"><span class="pt-v" id="ptV0"></span><span class="pt-tx" id="ptTx0"></span><span class="pt-c" id="ptC0"></span></div><div class="pt-meta" id="ptMeta0"><span class="pt-field" id="ptField0"></span><span class="pt-field" id="ptNeed0"></span></div><div class="pt-mini" id="ptMini0"><div class="pt-mini-fill" id="ptMiniFill0"></div></div></div></div><div class="pt-step" id="ptRow1" style="display:none"><span class="pt-mk"><span class="pt-mk-v" id="ptMk1Done" style="display:none"><span class="pt-mk-c"><svg viewBox="0 0 20 20" width="10" height="10" fill="currentColor" stroke="none" aria-hidden="true"><path d="M 10 1 L 12.3 7.7 L 19 10 L 12.3 12.3 L 10 19 L 7.7 12.3 L 1 10 L 7.7 7.7 Z"></path></svg></span></span><span class="pt-mk-v" id="ptMk1Now" style="display:none"><span class="pt-mk-c"><svg viewBox="0 0 20 20" width="10" height="10" fill="currentColor" stroke="none" aria-hidden="true"><path d="M 10 1 L 12.3 7.7 L 19 10 L 12.3 12.3 L 10 19 L 7.7 12.3 L 1 10 L 7.7 7.7 Z"></path></svg></span></span><span class="pt-mk-v" id="ptMk1Later"><span class="pt-mk-c"><svg viewBox="0 0 20 20" width="10" height="10" fill="currentColor" stroke="none" aria-hidden="true"><path d="M 10 1 L 12.3 7.7 L 19 10 L 12.3 12.3 L 10 19 L 7.7 12.3 L 1 10 L 7.7 7.7 Z"></path></svg></span></span></span><div class="pt-body" id="ptBody1"><div class="pt-line1"><span class="pt-v" id="ptV1"></span><span class="pt-tx" id="ptTx1"></span><span class="pt-c" id="ptC1"></span></div><div class="pt-meta" id="ptMeta1"><span class="pt-field" id="ptField1"></span><span class="pt-field" id="ptNeed1"></span></div><div class="pt-mini" id="ptMini1"><div class="pt-mini-fill" id="ptMiniFill1"></div></div></div></div><div class="pt-step" id="ptRow2" style="display:none"><span class="pt-mk"><span class="pt-mk-v" id="ptMk2Done" style="display:none"><span class="pt-mk-c"><svg viewBox="0 0 20 20" width="10" height="10" fill="currentColor" stroke="none" aria-hidden="true"><path d="M 10 1 L 12.3 7.7 L 19 10 L 12.3 12.3 L 10 19 L 7.7 12.3 L 1 10 L 7.7 7.7 Z"></path></svg></span></span><span class="pt-mk-v" id="ptMk2Now" style="display:none"><span class="pt-mk-c"><svg viewBox="0 0 20 20" width="10" height="10" fill="currentColor" stroke="none" aria-hidden="true"><path d="M 10 1 L 12.3 7.7 L 19 10 L 12.3 12.3 L 10 19 L 7.7 12.3 L 1 10 L 7.7 7.7 Z"></path></svg></span></span><span class="pt-mk-v" id="ptMk2Later"><span class="pt-mk-c"><svg viewBox="0 0 20 20" width="10" height="10" fill="currentColor" stroke="none" aria-hidden="true"><path d="M 10 1 L 12.3 7.7 L 19 10 L 12.3 12.3 L 10 19 L 7.7 12.3 L 1 10 L 7.7 7.7 Z"></path></svg></span></span></span><div class="pt-body" id="ptBody2"><div class="pt-line1"><span class="pt-v" id="ptV2"></span><span class="pt-tx" id="ptTx2"></span><span class="pt-c" id="ptC2"></span></div><div class="pt-meta" id="ptMeta2"><span class="pt-field" id="ptField2"></span><span class="pt-field" id="ptNeed2"></span></div><div class="pt-mini" id="ptMini2"><div class="pt-mini-fill" id="ptMiniFill2"></div></div></div></div></div><div class="pt-more" id="pinTaskMore"></div><div class="pt-status" id="pinTaskStatus"></div><div class="pt-empty" id="pinTaskEmpty"></div><div class="pt-empty-hint" id="pinTaskEmptyHint"></div></div>
+    <div class="hud-pin-list" id="pinMessages" style="display:none">
+        <div class="hud-pin-message" id="msgRow0" style="display:none"><div class="msg-meta" id="msgMeta0"><span class="hud-pin-message-who" id="msgWho0"></span><span class="msg-time" id="msgTime0"></span></div><span class="hud-pin-message-text" id="msgText0"></span></div>
+        <div class="hud-pin-message" id="msgRow1" style="display:none"><div class="msg-meta" id="msgMeta1"><span class="hud-pin-message-who" id="msgWho1"></span><span class="msg-time" id="msgTime1"></span></div><span class="hud-pin-message-text" id="msgText1"></span></div>
+        <div class="hud-pin-message" id="msgRow2" style="display:none"><div class="msg-meta" id="msgMeta2"><span class="hud-pin-message-who" id="msgWho2"></span><span class="msg-time" id="msgTime2"></span></div><span class="hud-pin-message-text" id="msgText2"></span></div>
+        <div class="hud-pin-message" id="msgRow3" style="display:none"><div class="msg-meta" id="msgMeta3"><span class="hud-pin-message-who" id="msgWho3"></span><span class="msg-time" id="msgTime3"></span></div><span class="hud-pin-message-text" id="msgText3"></span></div>
+        <div class="hud-pin-message" id="msgRow4" style="display:none"><div class="msg-meta" id="msgMeta4"><span class="hud-pin-message-who" id="msgWho4"></span><span class="msg-time" id="msgTime4"></span></div><span class="hud-pin-message-text" id="msgText4"></span></div>
+        <div class="hud-pin-message" id="msgRow5" style="display:none"><div class="msg-meta" id="msgMeta5"><span class="hud-pin-message-who" id="msgWho5"></span><span class="msg-time" id="msgTime5"></span></div><span class="hud-pin-message-text" id="msgText5"></span></div>
+        <div class="hud-pin-message" id="msgRow6" style="display:none"><div class="msg-meta" id="msgMeta6"><span class="hud-pin-message-who" id="msgWho6"></span><span class="msg-time" id="msgTime6"></span></div><span class="hud-pin-message-text" id="msgText6"></span></div>
+        <div class="hud-pin-message" id="msgRow7" style="display:none"><div class="msg-meta" id="msgMeta7"><span class="hud-pin-message-who" id="msgWho7"></span><span class="msg-time" id="msgTime7"></span></div><span class="hud-pin-message-text" id="msgText7"></span></div>
+    </div>
+    <div class="hud-pin-loading" id="pinLoading"></div>
+    <div class="hud-pin-working" id="pinWorking"><span class="hud-chip-icon" id="workDot0"></span><span class="ph-wtag" id="pinWorkingTag"></span><span id="pinWorkingText"></span></div>
+    <div class="notice-latest-preview" id="noticeLatestPreview"><div class="notice-latest-row1"><span id="noticeLatestPip" style="flex:0 0 auto;"></span><span id="noticeLatestTag" style="flex:0 0 auto;margin-left:4px;font-size:0.78rem;font-weight:700;"></span><span id="noticeLatestTitle" style="margin-left:4px;font-size:0.84rem;color:#eceef6;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:1 1 0;min-width:0;"></span><span id="noticeLatestAge" style="flex:0 0 auto;margin-left:5px;font-family:'JetBrains Mono','Cascadia Mono',Consolas,monospace;font-size:0.74rem;color:#a3aac2;"></span></div><div class="notice-latest-hint" id="noticeLatestHint"></div></div>
+    <div class="notice-dock" id="noticeDock"><span class="notice-bell"></span><span id="noticeDockLabel"></span><span class="notice-count" id="noticeCountCard"><span class="notice-dot"></span><span class="notice-cap-label" id="noticeCapLabelCard"></span><span id="noticeNumCard"></span></span><span class="notice-count" id="noticeCountQuest"><span class="notice-dot"></span><span class="notice-cap-label" id="noticeCapLabelQuest"></span><span id="noticeNumQuest"></span></span><span class="notice-count" id="noticeCountGoal"><span class="notice-dot"></span><span class="notice-cap-label" id="noticeCapLabelGoal"></span><span id="noticeNumGoal"></span></span><span class="notice-count" id="noticeCountWarn"><span class="notice-dot"></span><span class="notice-cap-label" id="noticeCapLabelWarn"></span><span id="noticeNumWarn"></span></span><span class="notice-points" id="noticePoints"><span class="notice-points-dot" id="noticePointsDot"></span><span class="notice-cap-label" id="noticePointsLabel"></span><span id="noticePointsNum"></span></span><span class="notice-dock-idle" id="noticeDockIdle"></span><div class="hud-handle" id="noticeDockHandle"></div></div>
+    <div class="ph-compose" id="pinComposeSlot" style="display:none"></div>
+    <div class="ph-home" id="pinHome"><span class="ph-home-bar"></span></div>
+    </div>
+    <div class="hud-handle" id="hudPinHandle"></div>
+</aside>
+<div class="notice-list" id="noticeList" style="display:none">
+    <div class="wing-top-edge" id="leftWingTopEdge"></div>
+    <div class="notice-list-head" id="noticeListHead"><svg viewBox="0 0 20 20" width="16" height="16" fill="#e8b65a" style="flex:0 0 auto;"><path d="M10 2a5 5 0 0 0-5 5v3.5L3.3 13a1 1 0 0 0 .8 1.6h11.8a1 1 0 0 0 .8-1.6L15 10.5V7a5 5 0 0 0-5-5zm-2 14a2 2 0 0 0 4 0H8z"></path></svg><span id="noticeListTitle"></span><span class="notice-list-badge" id="noticeListBadge">0</span><div class="notice-list-close" id="noticeListClose">×</div></div>
+    <div class="notice-tabs" id="noticeTabs">
+        <div class="notice-tab" id="noticeTabAll"><span id="noticeTabLabelAll" style="flex:0 0 auto;"></span><span class="notice-tab-num" id="noticeTabNumAll">0</span></div>
+        <div class="notice-tab" id="noticeTabCard"><span style="width:6px;height:6px;border-radius:1px;background:#e8b65a;margin-right:4px;flex:0 0 auto;"></span><span id="noticeTabLabelCard" style="flex:0 0 auto;"></span><span class="notice-tab-num" id="noticeTabNumCard">0</span></div>
+        <div class="notice-tab" id="noticeTabQuest"><span style="width:6px;height:6px;border-radius:3px;background:#7fd19b;margin-right:4px;flex:0 0 auto;"></span><span id="noticeTabLabelQuest" style="flex:0 0 auto;"></span><span class="notice-tab-num" id="noticeTabNumQuest">0</span></div>
+        <div class="notice-tab" id="noticeTabGoal"><span style="width:5px;height:5px;background:#f2d16b;transform:rotate(45deg);margin-right:4px;flex:0 0 auto;"></span><span id="noticeTabLabelGoal" style="flex:0 0 auto;"></span><span class="notice-tab-num" id="noticeTabNumGoal">0</span></div>
+    </div>
+    <div id="noticeRows">
+        <div class="notice-row" id="noticeRow0" style="display:none"><div class="notice-row-icon" id="noticeIco0"><svg id="noticeSvgCard0" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="#e8b65a" stroke-width="1.6" style="display:none"><path d="M5 3h7l4 4v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M12 3v4h4"/></svg><svg id="noticeSvgQuest0" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="#7fd19b" stroke-width="1.8" style="display:none"><circle cx="10" cy="10" r="7"/><path d="M7 10.2l2.1 2.1 4-4.2" stroke-linecap="round" stroke-linejoin="round"/></svg><svg id="noticeSvgGoal0" viewBox="0 0 20 20" width="14" height="14" fill="#f2d16b" style="display:none"><path d="M10 2l8 8-8 8-8-8z"/></svg><svg id="noticeSvgWarn0" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="#ee8a95" stroke-width="1.7" style="display:none"><path d="M10 3l7.5 13.5h-15z" stroke-linejoin="round"/><line x1="10" y1="8" x2="10" y2="12" stroke-linecap="round"/><circle cx="10" cy="14.2" r="0.8" fill="#ee8a95"/></svg><item-icon id="noticeItemIcon0" class="card-item-icon" style="display:none"></item-icon></div><div class="notice-row-text" id="noticeBody0"><span class="notice-row-title" id="noticeTitle0"></span><span class="notice-row-sub" id="noticeSub0"></span><div class="notice-row-chips" id="noticeChips0"><span class="notice-cat-tag" id="noticeCatTag0"></span><span class="notice-rw-pill" id="noticeRw0_0" style="display:none"></span><span class="notice-rw-pill" id="noticeRw1_0" style="display:none"></span><span class="notice-rw-pill" id="noticeRwMore_0" style="display:none"></span></div></div><div class="notice-row-right" id="noticeRight0"><div class="notice-row-right-top"><span class="notice-unread-dot" id="noticeUnreadDot0" style="display:none"></span><span class="notice-row-age" id="noticeAge0"></span></div><svg id="noticeChev0" viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="rgba(200,216,245,0.35)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 2.5L8 6l-3.5 3.5"/></svg></div></div>
+        <div class="notice-row" id="noticeRow1" style="display:none"><div class="notice-row-icon" id="noticeIco1"><svg id="noticeSvgCard1" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="#e8b65a" stroke-width="1.6" style="display:none"><path d="M5 3h7l4 4v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M12 3v4h4"/></svg><svg id="noticeSvgQuest1" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="#7fd19b" stroke-width="1.8" style="display:none"><circle cx="10" cy="10" r="7"/><path d="M7 10.2l2.1 2.1 4-4.2" stroke-linecap="round" stroke-linejoin="round"/></svg><svg id="noticeSvgGoal1" viewBox="0 0 20 20" width="14" height="14" fill="#f2d16b" style="display:none"><path d="M10 2l8 8-8 8-8-8z"/></svg><svg id="noticeSvgWarn1" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="#ee8a95" stroke-width="1.7" style="display:none"><path d="M10 3l7.5 13.5h-15z" stroke-linejoin="round"/><line x1="10" y1="8" x2="10" y2="12" stroke-linecap="round"/><circle cx="10" cy="14.2" r="0.8" fill="#ee8a95"/></svg><item-icon id="noticeItemIcon1" class="card-item-icon" style="display:none"></item-icon></div><div class="notice-row-text" id="noticeBody1"><span class="notice-row-title" id="noticeTitle1"></span><span class="notice-row-sub" id="noticeSub1"></span><div class="notice-row-chips" id="noticeChips1"><span class="notice-cat-tag" id="noticeCatTag1"></span><span class="notice-rw-pill" id="noticeRw0_1" style="display:none"></span><span class="notice-rw-pill" id="noticeRw1_1" style="display:none"></span><span class="notice-rw-pill" id="noticeRwMore_1" style="display:none"></span></div></div><div class="notice-row-right" id="noticeRight1"><div class="notice-row-right-top"><span class="notice-unread-dot" id="noticeUnreadDot1" style="display:none"></span><span class="notice-row-age" id="noticeAge1"></span></div><svg id="noticeChev1" viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="rgba(200,216,245,0.35)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 2.5L8 6l-3.5 3.5"/></svg></div></div>
+        <div class="notice-row" id="noticeRow2" style="display:none"><div class="notice-row-icon" id="noticeIco2"><svg id="noticeSvgCard2" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="#e8b65a" stroke-width="1.6" style="display:none"><path d="M5 3h7l4 4v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M12 3v4h4"/></svg><svg id="noticeSvgQuest2" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="#7fd19b" stroke-width="1.8" style="display:none"><circle cx="10" cy="10" r="7"/><path d="M7 10.2l2.1 2.1 4-4.2" stroke-linecap="round" stroke-linejoin="round"/></svg><svg id="noticeSvgGoal2" viewBox="0 0 20 20" width="14" height="14" fill="#f2d16b" style="display:none"><path d="M10 2l8 8-8 8-8-8z"/></svg><svg id="noticeSvgWarn2" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="#ee8a95" stroke-width="1.7" style="display:none"><path d="M10 3l7.5 13.5h-15z" stroke-linejoin="round"/><line x1="10" y1="8" x2="10" y2="12" stroke-linecap="round"/><circle cx="10" cy="14.2" r="0.8" fill="#ee8a95"/></svg><item-icon id="noticeItemIcon2" class="card-item-icon" style="display:none"></item-icon></div><div class="notice-row-text" id="noticeBody2"><span class="notice-row-title" id="noticeTitle2"></span><span class="notice-row-sub" id="noticeSub2"></span><div class="notice-row-chips" id="noticeChips2"><span class="notice-cat-tag" id="noticeCatTag2"></span><span class="notice-rw-pill" id="noticeRw0_2" style="display:none"></span><span class="notice-rw-pill" id="noticeRw1_2" style="display:none"></span><span class="notice-rw-pill" id="noticeRwMore_2" style="display:none"></span></div></div><div class="notice-row-right" id="noticeRight2"><div class="notice-row-right-top"><span class="notice-unread-dot" id="noticeUnreadDot2" style="display:none"></span><span class="notice-row-age" id="noticeAge2"></span></div><svg id="noticeChev2" viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="rgba(200,216,245,0.35)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 2.5L8 6l-3.5 3.5"/></svg></div></div>
+        <div class="notice-row" id="noticeRow3" style="display:none"><div class="notice-row-icon" id="noticeIco3"><svg id="noticeSvgCard3" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="#e8b65a" stroke-width="1.6" style="display:none"><path d="M5 3h7l4 4v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M12 3v4h4"/></svg><svg id="noticeSvgQuest3" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="#7fd19b" stroke-width="1.8" style="display:none"><circle cx="10" cy="10" r="7"/><path d="M7 10.2l2.1 2.1 4-4.2" stroke-linecap="round" stroke-linejoin="round"/></svg><svg id="noticeSvgGoal3" viewBox="0 0 20 20" width="14" height="14" fill="#f2d16b" style="display:none"><path d="M10 2l8 8-8 8-8-8z"/></svg><svg id="noticeSvgWarn3" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="#ee8a95" stroke-width="1.7" style="display:none"><path d="M10 3l7.5 13.5h-15z" stroke-linejoin="round"/><line x1="10" y1="8" x2="10" y2="12" stroke-linecap="round"/><circle cx="10" cy="14.2" r="0.8" fill="#ee8a95"/></svg><item-icon id="noticeItemIcon3" class="card-item-icon" style="display:none"></item-icon></div><div class="notice-row-text" id="noticeBody3"><span class="notice-row-title" id="noticeTitle3"></span><span class="notice-row-sub" id="noticeSub3"></span><div class="notice-row-chips" id="noticeChips3"><span class="notice-cat-tag" id="noticeCatTag3"></span><span class="notice-rw-pill" id="noticeRw0_3" style="display:none"></span><span class="notice-rw-pill" id="noticeRw1_3" style="display:none"></span><span class="notice-rw-pill" id="noticeRwMore_3" style="display:none"></span></div></div><div class="notice-row-right" id="noticeRight3"><div class="notice-row-right-top"><span class="notice-unread-dot" id="noticeUnreadDot3" style="display:none"></span><span class="notice-row-age" id="noticeAge3"></span></div><svg id="noticeChev3" viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="rgba(200,216,245,0.35)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 2.5L8 6l-3.5 3.5"/></svg></div></div>
+        <div class="notice-row" id="noticeRow4" style="display:none"><div class="notice-row-icon" id="noticeIco4"><svg id="noticeSvgCard4" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="#e8b65a" stroke-width="1.6" style="display:none"><path d="M5 3h7l4 4v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M12 3v4h4"/></svg><svg id="noticeSvgQuest4" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="#7fd19b" stroke-width="1.8" style="display:none"><circle cx="10" cy="10" r="7"/><path d="M7 10.2l2.1 2.1 4-4.2" stroke-linecap="round" stroke-linejoin="round"/></svg><svg id="noticeSvgGoal4" viewBox="0 0 20 20" width="14" height="14" fill="#f2d16b" style="display:none"><path d="M10 2l8 8-8 8-8-8z"/></svg><svg id="noticeSvgWarn4" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="#ee8a95" stroke-width="1.7" style="display:none"><path d="M10 3l7.5 13.5h-15z" stroke-linejoin="round"/><line x1="10" y1="8" x2="10" y2="12" stroke-linecap="round"/><circle cx="10" cy="14.2" r="0.8" fill="#ee8a95"/></svg><item-icon id="noticeItemIcon4" class="card-item-icon" style="display:none"></item-icon></div><div class="notice-row-text" id="noticeBody4"><span class="notice-row-title" id="noticeTitle4"></span><span class="notice-row-sub" id="noticeSub4"></span><div class="notice-row-chips" id="noticeChips4"><span class="notice-cat-tag" id="noticeCatTag4"></span><span class="notice-rw-pill" id="noticeRw0_4" style="display:none"></span><span class="notice-rw-pill" id="noticeRw1_4" style="display:none"></span><span class="notice-rw-pill" id="noticeRwMore_4" style="display:none"></span></div></div><div class="notice-row-right" id="noticeRight4"><div class="notice-row-right-top"><span class="notice-unread-dot" id="noticeUnreadDot4" style="display:none"></span><span class="notice-row-age" id="noticeAge4"></span></div><svg id="noticeChev4" viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="rgba(200,216,245,0.35)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 2.5L8 6l-3.5 3.5"/></svg></div></div>
+        <div class="notice-row" id="noticeRow5" style="display:none"><div class="notice-row-icon" id="noticeIco5"><svg id="noticeSvgCard5" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="#e8b65a" stroke-width="1.6" style="display:none"><path d="M5 3h7l4 4v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M12 3v4h4"/></svg><svg id="noticeSvgQuest5" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="#7fd19b" stroke-width="1.8" style="display:none"><circle cx="10" cy="10" r="7"/><path d="M7 10.2l2.1 2.1 4-4.2" stroke-linecap="round" stroke-linejoin="round"/></svg><svg id="noticeSvgGoal5" viewBox="0 0 20 20" width="14" height="14" fill="#f2d16b" style="display:none"><path d="M10 2l8 8-8 8-8-8z"/></svg><svg id="noticeSvgWarn5" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="#ee8a95" stroke-width="1.7" style="display:none"><path d="M10 3l7.5 13.5h-15z" stroke-linejoin="round"/><line x1="10" y1="8" x2="10" y2="12" stroke-linecap="round"/><circle cx="10" cy="14.2" r="0.8" fill="#ee8a95"/></svg><item-icon id="noticeItemIcon5" class="card-item-icon" style="display:none"></item-icon></div><div class="notice-row-text" id="noticeBody5"><span class="notice-row-title" id="noticeTitle5"></span><span class="notice-row-sub" id="noticeSub5"></span><div class="notice-row-chips" id="noticeChips5"><span class="notice-cat-tag" id="noticeCatTag5"></span><span class="notice-rw-pill" id="noticeRw0_5" style="display:none"></span><span class="notice-rw-pill" id="noticeRw1_5" style="display:none"></span><span class="notice-rw-pill" id="noticeRwMore_5" style="display:none"></span></div></div><div class="notice-row-right" id="noticeRight5"><div class="notice-row-right-top"><span class="notice-unread-dot" id="noticeUnreadDot5" style="display:none"></span><span class="notice-row-age" id="noticeAge5"></span></div><svg id="noticeChev5" viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="rgba(200,216,245,0.35)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 2.5L8 6l-3.5 3.5"/></svg></div></div>
+        <div class="notice-row" id="noticeRow6" style="display:none"><div class="notice-row-icon" id="noticeIco6"><svg id="noticeSvgCard6" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="#e8b65a" stroke-width="1.6" style="display:none"><path d="M5 3h7l4 4v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M12 3v4h4"/></svg><svg id="noticeSvgQuest6" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="#7fd19b" stroke-width="1.8" style="display:none"><circle cx="10" cy="10" r="7"/><path d="M7 10.2l2.1 2.1 4-4.2" stroke-linecap="round" stroke-linejoin="round"/></svg><svg id="noticeSvgGoal6" viewBox="0 0 20 20" width="14" height="14" fill="#f2d16b" style="display:none"><path d="M10 2l8 8-8 8-8-8z"/></svg><svg id="noticeSvgWarn6" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="#ee8a95" stroke-width="1.7" style="display:none"><path d="M10 3l7.5 13.5h-15z" stroke-linejoin="round"/><line x1="10" y1="8" x2="10" y2="12" stroke-linecap="round"/><circle cx="10" cy="14.2" r="0.8" fill="#ee8a95"/></svg><item-icon id="noticeItemIcon6" class="card-item-icon" style="display:none"></item-icon></div><div class="notice-row-text" id="noticeBody6"><span class="notice-row-title" id="noticeTitle6"></span><span class="notice-row-sub" id="noticeSub6"></span><div class="notice-row-chips" id="noticeChips6"><span class="notice-cat-tag" id="noticeCatTag6"></span><span class="notice-rw-pill" id="noticeRw0_6" style="display:none"></span><span class="notice-rw-pill" id="noticeRw1_6" style="display:none"></span><span class="notice-rw-pill" id="noticeRwMore_6" style="display:none"></span></div></div><div class="notice-row-right" id="noticeRight6"><div class="notice-row-right-top"><span class="notice-unread-dot" id="noticeUnreadDot6" style="display:none"></span><span class="notice-row-age" id="noticeAge6"></span></div><svg id="noticeChev6" viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="rgba(200,216,245,0.35)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 2.5L8 6l-3.5 3.5"/></svg></div></div>
+        <div class="notice-row" id="noticeRow7" style="display:none"><div class="notice-row-icon" id="noticeIco7"><svg id="noticeSvgCard7" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="#e8b65a" stroke-width="1.6" style="display:none"><path d="M5 3h7l4 4v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M12 3v4h4"/></svg><svg id="noticeSvgQuest7" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="#7fd19b" stroke-width="1.8" style="display:none"><circle cx="10" cy="10" r="7"/><path d="M7 10.2l2.1 2.1 4-4.2" stroke-linecap="round" stroke-linejoin="round"/></svg><svg id="noticeSvgGoal7" viewBox="0 0 20 20" width="14" height="14" fill="#f2d16b" style="display:none"><path d="M10 2l8 8-8 8-8-8z"/></svg><svg id="noticeSvgWarn7" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="#ee8a95" stroke-width="1.7" style="display:none"><path d="M10 3l7.5 13.5h-15z" stroke-linejoin="round"/><line x1="10" y1="8" x2="10" y2="12" stroke-linecap="round"/><circle cx="10" cy="14.2" r="0.8" fill="#ee8a95"/></svg><item-icon id="noticeItemIcon7" class="card-item-icon" style="display:none"></item-icon></div><div class="notice-row-text" id="noticeBody7"><span class="notice-row-title" id="noticeTitle7"></span><span class="notice-row-sub" id="noticeSub7"></span><div class="notice-row-chips" id="noticeChips7"><span class="notice-cat-tag" id="noticeCatTag7"></span><span class="notice-rw-pill" id="noticeRw0_7" style="display:none"></span><span class="notice-rw-pill" id="noticeRw1_7" style="display:none"></span><span class="notice-rw-pill" id="noticeRwMore_7" style="display:none"></span></div></div><div class="notice-row-right" id="noticeRight7"><div class="notice-row-right-top"><span class="notice-unread-dot" id="noticeUnreadDot7" style="display:none"></span><span class="notice-row-age" id="noticeAge7"></span></div><svg id="noticeChev7" viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="rgba(200,216,245,0.35)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 2.5L8 6l-3.5 3.5"/></svg></div></div>
+        <div class="notice-empty" id="noticeEmpty"><svg viewBox="0 0 40 40" width="40" height="40"><circle cx="20" cy="20" r="17" fill="none" stroke="rgba(232,182,90,0.45)" stroke-width="1.5"></circle><path d="M13 20.5 18 25.5 27.5 15" fill="none" stroke="#7fd19b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg><div id="noticeEmptyTitle" style="margin-top:10px;color:#cfd4e6;"></div><div id="noticeEmptySub" style="margin-top:4px;color:#8d93a8;"></div></div>
+    </div>
+    <div class="notice-list-foot" id="noticeListFoot"><span id="noticeListMore"></span><span id="noticeClear"></span></div>
+</div>
+<div class="hud-compose" id="hudCompose" style="display:none"><div class="hud-compose-add" id="hudComposeAdd"><svg class="hud-compose-plus" viewBox="0 0 10 10" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M 5 1.5 L 5 8.5 M 1.5 5 L 8.5 5"></path></svg></div><span id="hudComposeRefs"></span><span id="hudComposeText"></span><span id="hudComposeHint"></span><div id="hudComposeTimer"></div></div>
+<div class="deck-right-wing" id="deckRightWing" style="display:none">
+    <div class="wing-top-edge" id="rightWingTopEdge"></div>
+    <div id="deckGoalSection" style="display:flex;flex-direction:column;flex:0 0 auto;">
+        <div id="deckGoalHead" style="display:flex;align-items:center;height:22px;flex:0 0 auto;"><span id="deckGoalLabel" style="color:#a3aac2;letter-spacing:1px;flex:0 0 auto;">目标路线</span><span id="deckGoalLine" style="flex:0 1 auto;min-width:0;margin:0 6px;font-weight:700;color:#eceef6;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;"></span><span id="deckGoalRatio" style="flex:0 0 auto;margin-right:6px;font-family:'JetBrains Mono','Cascadia Mono',Consolas,monospace;font-weight:700;color:#f2d16b;"></span><div id="btnOpenGoals" style="flex:0 0 auto;white-space:nowrap;margin-left:auto;height:22px;padding:0 8px;border-radius:6px;color:#f2d16b;border:1px solid rgba(242,209,107,0.45);background:rgba(242,209,107,0.08);display:flex;align-items:center;justify-content:center;">查看路线 ›</div></div>
+        <div id="deckGoalBar" style="margin-top:6px;height:4px;border-radius:2px;background:rgba(255,255,255,0.12);overflow:hidden;flex:0 0 auto;"><div id="deckGoalFill" style="height:100%;width:0%;border-radius:2px;background:linear-gradient(180deg,#f7df8e 0%,#f2d16b 55%,#d9b44a 100%);"></div></div>
+        <div id="deckGoalCard" style="margin-top:8px;border-radius:8px;padding:10px 12px 10px 11px;display:flex;flex-direction:column;flex:0 0 auto;background:linear-gradient(180deg,rgba(242,209,107,0.10) 0%,rgba(30,36,58,0.82) 58%);border:1px solid rgba(242,209,107,0.24);border-left:2px solid #f2d16b;"><div id="deckGoalTag" style="font-weight:700;color:#f2d16b;"></div><div id="deckGoalTitle" style="margin-top:3px;font-weight:700;color:#eceef6;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;"></div><div id="deckGoalDesc" style="margin-top:4px;color:#cfd4e6;line-height:1.45;"></div><div id="deckGoalPills" style="margin-top:6px;display:flex;align-items:center;flex-wrap:wrap;"><span id="deckGoalUnlockPill" style="display:none;align-items:center;padding:0 6px;height:14px;border-radius:7px;font-size:9.5px;color:#f2d16b;background:rgba(242,209,107,0.12);border:1px solid rgba(242,209,107,0.35);margin-right:4px;"></span><span id="deckGoalRw0" style="display:none;align-items:center;padding:0 6px;height:14px;border-radius:7px;font-size:9.5px;color:#e79bc4;background:rgba(231,155,196,0.12);border:1px solid rgba(231,155,196,0.40);margin-right:4px;"></span><span id="deckGoalRw1" style="display:none;align-items:center;padding:0 6px;height:14px;border-radius:7px;font-size:9.5px;color:#e79bc4;background:rgba(231,155,196,0.12);border:1px solid rgba(231,155,196,0.40);margin-right:4px;"></span><span id="deckGoalRw2" style="display:none;align-items:center;padding:0 6px;height:14px;border-radius:7px;font-size:9.5px;color:#e79bc4;background:rgba(231,155,196,0.12);border:1px solid rgba(231,155,196,0.40);"></span></div></div>
+        <div id="deckGoalRoadmap" style="margin-top:10px;position:relative;display:flex;align-items:flex-start;flex:0 0 auto;">
+            <div id="goalLink0" style="position:absolute;height:2px;"></div><div id="goalLink1" style="position:absolute;height:2px;"></div><div id="goalLink2" style="position:absolute;height:2px;"></div>
+            <div id="goalNode0" style="display:none;flex-direction:column;align-items:center;"><div id="goalDisc0" style="display:flex;align-items:center;justify-content:center;border-radius:50%;"><svg id="goalSvgDone0" viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="#e8b65a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><path d="M3.5 8.5L6.5 11.5L12.5 5"/></svg><svg id="goalSvgCurrent0" viewBox="0 0 20 20" width="10" height="10" fill="#2f2b33" style="display:none"><path d="M10 1 19 10 10 19 1 10Z"/></svg><svg id="goalSvgNext0" viewBox="0 0 20 20" width="10" height="10" fill="none" stroke="#a3aac2" stroke-width="1.8" style="display:none"><path d="M10 2 18 10 10 18 2 10Z"/></svg><svg id="goalSvgLock0" viewBox="0 0 16 16" width="8" height="8" fill="none" stroke="rgba(163,170,194,0.55)" stroke-width="1.5" style="display:none"><rect x="3.5" y="7" width="9" height="6.5" rx="1.2"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg></div><div id="goalNodeTitle0" style="margin-top:5px;text-align:center;"></div><div id="goalNodeSub0" style="margin-top:2px;text-align:center;"></div></div>
+            <div id="goalNode1" style="display:none;flex-direction:column;align-items:center;"><div id="goalDisc1" style="display:flex;align-items:center;justify-content:center;border-radius:50%;"><svg id="goalSvgDone1" viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="#e8b65a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><path d="M3.5 8.5L6.5 11.5L12.5 5"/></svg><svg id="goalSvgCurrent1" viewBox="0 0 20 20" width="10" height="10" fill="#2f2b33" style="display:none"><path d="M10 1 19 10 10 19 1 10Z"/></svg><svg id="goalSvgNext1" viewBox="0 0 20 20" width="10" height="10" fill="none" stroke="#a3aac2" stroke-width="1.8" style="display:none"><path d="M10 2 18 10 10 18 2 10Z"/></svg><svg id="goalSvgLock1" viewBox="0 0 16 16" width="8" height="8" fill="none" stroke="rgba(163,170,194,0.55)" stroke-width="1.5" style="display:none"><rect x="3.5" y="7" width="9" height="6.5" rx="1.2"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg></div><div id="goalNodeTitle1" style="margin-top:5px;text-align:center;"></div><div id="goalNodeSub1" style="margin-top:2px;text-align:center;"></div></div>
+            <div id="goalNode2" style="display:none;flex-direction:column;align-items:center;"><div id="goalDisc2" style="display:flex;align-items:center;justify-content:center;border-radius:50%;"><svg id="goalSvgDone2" viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="#e8b65a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><path d="M3.5 8.5L6.5 11.5L12.5 5"/></svg><svg id="goalSvgCurrent2" viewBox="0 0 20 20" width="10" height="10" fill="#2f2b33" style="display:none"><path d="M10 1 19 10 10 19 1 10Z"/></svg><svg id="goalSvgNext2" viewBox="0 0 20 20" width="10" height="10" fill="none" stroke="#a3aac2" stroke-width="1.8" style="display:none"><path d="M10 2 18 10 10 18 2 10Z"/></svg><svg id="goalSvgLock2" viewBox="0 0 16 16" width="8" height="8" fill="none" stroke="rgba(163,170,194,0.55)" stroke-width="1.5" style="display:none"><rect x="3.5" y="7" width="9" height="6.5" rx="1.2"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg></div><div id="goalNodeTitle2" style="margin-top:5px;text-align:center;"></div><div id="goalNodeSub2" style="margin-top:2px;text-align:center;"></div></div>
+            <div id="goalNode3" style="display:none;flex-direction:column;align-items:center;"><div id="goalDisc3" style="display:flex;align-items:center;justify-content:center;border-radius:50%;"><svg id="goalSvgDone3" viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="#e8b65a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><path d="M3.5 8.5L6.5 11.5L12.5 5"/></svg><svg id="goalSvgCurrent3" viewBox="0 0 20 20" width="10" height="10" fill="#2f2b33" style="display:none"><path d="M10 1 19 10 10 19 1 10Z"/></svg><svg id="goalSvgNext3" viewBox="0 0 20 20" width="10" height="10" fill="none" stroke="#a3aac2" stroke-width="1.8" style="display:none"><path d="M10 2 18 10 10 18 2 10Z"/></svg><svg id="goalSvgLock3" viewBox="0 0 16 16" width="8" height="8" fill="none" stroke="rgba(163,170,194,0.55)" stroke-width="1.5" style="display:none"><rect x="3.5" y="7" width="9" height="6.5" rx="1.2"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg></div><div id="goalNodeTitle3" style="margin-top:5px;text-align:center;"></div><div id="goalNodeSub3" style="margin-top:2px;text-align:center;"></div></div>
+        </div>
+        <div id="deckGoalEmpty" style="display:none;margin-top:8px;flex:1 1 0;border-radius:8px;border:1px dashed rgba(242,209,107,0.35);flex-direction:column;align-items:center;justify-content:center;"><div id="deckGoalEmptyTitle" style="color:#cfd4e6;"></div><div id="deckGoalEmptySub" style="margin-top:4px;color:#8d93a8;"></div></div>
+    </div>
+    <div id="rightWingDivider" style="height:1px;margin:5px 0;background:rgba(200,216,245,0.12);flex:0 0 auto;"></div>
+    <div id="deckTaskSection" style="display:flex;flex-direction:column;flex:1 1 0;">
+        <div id="deckTaskHead" style="display:flex;align-items:center;height:22px;flex:0 0 auto;"><span id="deckTaskLabel" style="color:#a3aac2;letter-spacing:0.6px;flex:0 0 auto;">当前任务全览</span><span id="deckTaskCount" style="margin-left:8px;font-family:'JetBrains Mono','Cascadia Mono',Consolas,monospace;font-weight:700;color:#e8b65a;flex:0 0 auto;"></span><span id="deckTaskSettle" style="display:none;margin-left:8px;padding:0 6px;height:16px;border-radius:8px;background:rgba(127,209,155,0.16);border:1px solid rgba(127,209,155,0.5);color:#7fd19b;align-items:center;justify-content:center;flex:0 0 auto;"></span><div id="btnOpenTasks" style="flex:0 0 auto;white-space:nowrap;margin-left:auto;height:22px;padding:0 8px;border-radius:6px;color:#e8b65a;border:1px solid rgba(232,182,90,0.45);background:rgba(232,182,90,0.08);display:flex;align-items:center;justify-content:center;">任务详情 ›</div></div>
+        <div id="deckTaskTitle" style="margin-top:6px;font-weight:700;color:#eceef6;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:0 0 auto;"></div>
+        <div id="deckTaskBar" style="margin-top:4px;height:4px;border-radius:2px;background:rgba(255,255,255,0.12);overflow:hidden;flex:0 0 auto;"><div id="deckTaskFill" style="height:100%;width:0%;border-radius:2px;background:linear-gradient(180deg,#f1c97e 0%,#e8b65a 55%,#c9963e 100%);"></div></div>
+        <div id="deckTaskSteps" style="margin-top:8px;display:flex;flex-direction:column;flex:1 1 0;">
+            <div id="deckTaskStep0" style="display:none;align-items:flex-start;min-height:26px;padding:4px 6px;margin-bottom:3px;border-radius:6px;position:relative;border:1px solid transparent;"><svg id="deckStepStarDone0" viewBox="0 0 20 20" width="11" height="11" fill="#e8b65a" style="display:none;flex:0 0 auto;margin-right:6px;margin-top:2px;"><path d="M10 0 12.6 7.4 20 10 12.6 12.6 10 20 7.4 12.6 0 10 7.4 7.4Z"/></svg><svg id="deckStepStarNow0" viewBox="0 0 20 20" width="11" height="11" fill="#9db8e6" style="display:none;flex:0 0 auto;margin-right:6px;margin-top:2px;"><path d="M10 0 12.6 7.4 20 10 12.6 12.6 10 20 7.4 12.6 0 10 7.4 7.4Z"/></svg><svg id="deckStepStarLater0" viewBox="0 0 20 20" width="11" height="11" fill="rgba(163,170,194,0.45)" style="display:none;flex:0 0 auto;margin-right:6px;margin-top:2px;"><path d="M10 0 12.6 7.4 20 10 12.6 12.6 10 20 7.4 12.6 0 10 7.4 7.4Z"/></svg><span id="deckStepVerb0" style="flex:0 0 auto;margin:1px 6px 0 0;height:14px;padding:0 5px;border-radius:3px;font-size:9.5px;display:flex;align-items:center;"></span><div id="deckStepBody0" style="display:flex;flex-direction:column;min-width:0;"><span id="deckStepText0" style="line-height:1.4;"></span><span id="deckStepField0" style="display:none;margin-top:2px;padding:1px 5px;border-radius:4px;font-size:9.5px;line-height:1.35;font-weight:600;align-self:flex-start;box-sizing:border-box;"></span></div><span id="deckStepCnt0" style="flex:0 0 auto;margin-left:auto;padding:1px 5px;border-radius:4px;min-width:34px;text-align:center;font-family:'JetBrains Mono','Cascadia Mono',Consolas,monospace;font-size:10px;white-space:nowrap;"></span><div id="deckStepMini0" style="display:none;position:absolute;left:59px;right:6px;bottom:2px;height:2px;border-radius:1px;background:rgba(255,255,255,0.12);"><div id="deckStepMiniFill0" style="height:100%;width:0%;border-radius:1px;background:linear-gradient(180deg,#b8cdf0 0%,#9db8e6 55%,#7f9bcc 100%);"></div></div></div>
+            <div id="deckTaskStep1" style="display:none;align-items:flex-start;min-height:26px;padding:4px 6px;margin-bottom:3px;border-radius:6px;position:relative;border:1px solid transparent;"><svg id="deckStepStarDone1" viewBox="0 0 20 20" width="11" height="11" fill="#e8b65a" style="display:none;flex:0 0 auto;margin-right:6px;margin-top:2px;"><path d="M10 0 12.6 7.4 20 10 12.6 12.6 10 20 7.4 12.6 0 10 7.4 7.4Z"/></svg><svg id="deckStepStarNow1" viewBox="0 0 20 20" width="11" height="11" fill="#9db8e6" style="display:none;flex:0 0 auto;margin-right:6px;margin-top:2px;"><path d="M10 0 12.6 7.4 20 10 12.6 12.6 10 20 7.4 12.6 0 10 7.4 7.4Z"/></svg><svg id="deckStepStarLater1" viewBox="0 0 20 20" width="11" height="11" fill="rgba(163,170,194,0.45)" style="display:none;flex:0 0 auto;margin-right:6px;margin-top:2px;"><path d="M10 0 12.6 7.4 20 10 12.6 12.6 10 20 7.4 12.6 0 10 7.4 7.4Z"/></svg><span id="deckStepVerb1" style="flex:0 0 auto;margin:1px 6px 0 0;height:14px;padding:0 5px;border-radius:3px;font-size:9.5px;display:flex;align-items:center;"></span><div id="deckStepBody1" style="display:flex;flex-direction:column;min-width:0;"><span id="deckStepText1" style="line-height:1.4;"></span><span id="deckStepField1" style="display:none;margin-top:2px;padding:1px 5px;border-radius:4px;font-size:9.5px;line-height:1.35;font-weight:600;align-self:flex-start;box-sizing:border-box;"></span></div><span id="deckStepCnt1" style="flex:0 0 auto;margin-left:auto;padding:1px 5px;border-radius:4px;min-width:34px;text-align:center;font-family:'JetBrains Mono','Cascadia Mono',Consolas,monospace;font-size:10px;white-space:nowrap;"></span><div id="deckStepMini1" style="display:none;position:absolute;left:59px;right:6px;bottom:2px;height:2px;border-radius:1px;background:rgba(255,255,255,0.12);"><div id="deckStepMiniFill1" style="height:100%;width:0%;border-radius:1px;background:linear-gradient(180deg,#b8cdf0 0%,#9db8e6 55%,#7f9bcc 100%);"></div></div></div>
+            <div id="deckTaskStep2" style="display:none;align-items:flex-start;min-height:26px;padding:4px 6px;margin-bottom:3px;border-radius:6px;position:relative;border:1px solid transparent;"><svg id="deckStepStarDone2" viewBox="0 0 20 20" width="11" height="11" fill="#e8b65a" style="display:none;flex:0 0 auto;margin-right:6px;margin-top:2px;"><path d="M10 0 12.6 7.4 20 10 12.6 12.6 10 20 7.4 12.6 0 10 7.4 7.4Z"/></svg><svg id="deckStepStarNow2" viewBox="0 0 20 20" width="11" height="11" fill="#9db8e6" style="display:none;flex:0 0 auto;margin-right:6px;margin-top:2px;"><path d="M10 0 12.6 7.4 20 10 12.6 12.6 10 20 7.4 12.6 0 10 7.4 7.4Z"/></svg><svg id="deckStepStarLater2" viewBox="0 0 20 20" width="11" height="11" fill="rgba(163,170,194,0.45)" style="display:none;flex:0 0 auto;margin-right:6px;margin-top:2px;"><path d="M10 0 12.6 7.4 20 10 12.6 12.6 10 20 7.4 12.6 0 10 7.4 7.4Z"/></svg><span id="deckStepVerb2" style="flex:0 0 auto;margin:1px 6px 0 0;height:14px;padding:0 5px;border-radius:3px;font-size:9.5px;display:flex;align-items:center;"></span><div id="deckStepBody2" style="display:flex;flex-direction:column;min-width:0;"><span id="deckStepText2" style="line-height:1.4;"></span><span id="deckStepField2" style="display:none;margin-top:2px;padding:1px 5px;border-radius:4px;font-size:9.5px;line-height:1.35;font-weight:600;align-self:flex-start;box-sizing:border-box;"></span></div><span id="deckStepCnt2" style="flex:0 0 auto;margin-left:auto;padding:1px 5px;border-radius:4px;min-width:34px;text-align:center;font-family:'JetBrains Mono','Cascadia Mono',Consolas,monospace;font-size:10px;white-space:nowrap;"></span><div id="deckStepMini2" style="display:none;position:absolute;left:59px;right:6px;bottom:2px;height:2px;border-radius:1px;background:rgba(255,255,255,0.12);"><div id="deckStepMiniFill2" style="height:100%;width:0%;border-radius:1px;background:linear-gradient(180deg,#b8cdf0 0%,#9db8e6 55%,#7f9bcc 100%);"></div></div></div>
+            <div id="deckTaskStep3" style="display:none;align-items:flex-start;min-height:26px;padding:4px 6px;margin-bottom:3px;border-radius:6px;position:relative;border:1px solid transparent;"><svg id="deckStepStarDone3" viewBox="0 0 20 20" width="11" height="11" fill="#e8b65a" style="display:none;flex:0 0 auto;margin-right:6px;margin-top:2px;"><path d="M10 0 12.6 7.4 20 10 12.6 12.6 10 20 7.4 12.6 0 10 7.4 7.4Z"/></svg><svg id="deckStepStarNow3" viewBox="0 0 20 20" width="11" height="11" fill="#9db8e6" style="display:none;flex:0 0 auto;margin-right:6px;margin-top:2px;"><path d="M10 0 12.6 7.4 20 10 12.6 12.6 10 20 7.4 12.6 0 10 7.4 7.4Z"/></svg><svg id="deckStepStarLater3" viewBox="0 0 20 20" width="11" height="11" fill="rgba(163,170,194,0.45)" style="display:none;flex:0 0 auto;margin-right:6px;margin-top:2px;"><path d="M10 0 12.6 7.4 20 10 12.6 12.6 10 20 7.4 12.6 0 10 7.4 7.4Z"/></svg><span id="deckStepVerb3" style="flex:0 0 auto;margin:1px 6px 0 0;height:14px;padding:0 5px;border-radius:3px;font-size:9.5px;display:flex;align-items:center;"></span><div id="deckStepBody3" style="display:flex;flex-direction:column;min-width:0;"><span id="deckStepText3" style="line-height:1.4;"></span><span id="deckStepField3" style="display:none;margin-top:2px;padding:1px 5px;border-radius:4px;font-size:9.5px;line-height:1.35;font-weight:600;align-self:flex-start;box-sizing:border-box;"></span></div><span id="deckStepCnt3" style="flex:0 0 auto;margin-left:auto;padding:1px 5px;border-radius:4px;min-width:34px;text-align:center;font-family:'JetBrains Mono','Cascadia Mono',Consolas,monospace;font-size:10px;white-space:nowrap;"></span><div id="deckStepMini3" style="display:none;position:absolute;left:59px;right:6px;bottom:2px;height:2px;border-radius:1px;background:rgba(255,255,255,0.12);"><div id="deckStepMiniFill3" style="height:100%;width:0%;border-radius:1px;background:linear-gradient(180deg,#b8cdf0 0%,#9db8e6 55%,#7f9bcc 100%);"></div></div></div>
+            <div id="deckTaskStep4" style="display:none;align-items:flex-start;min-height:26px;padding:4px 6px;margin-bottom:3px;border-radius:6px;position:relative;border:1px solid transparent;"><svg id="deckStepStarDone4" viewBox="0 0 20 20" width="11" height="11" fill="#e8b65a" style="display:none;flex:0 0 auto;margin-right:6px;margin-top:2px;"><path d="M10 0 12.6 7.4 20 10 12.6 12.6 10 20 7.4 12.6 0 10 7.4 7.4Z"/></svg><svg id="deckStepStarNow4" viewBox="0 0 20 20" width="11" height="11" fill="#9db8e6" style="display:none;flex:0 0 auto;margin-right:6px;margin-top:2px;"><path d="M10 0 12.6 7.4 20 10 12.6 12.6 10 20 7.4 12.6 0 10 7.4 7.4Z"/></svg><svg id="deckStepStarLater4" viewBox="0 0 20 20" width="11" height="11" fill="rgba(163,170,194,0.45)" style="display:none;flex:0 0 auto;margin-right:6px;margin-top:2px;"><path d="M10 0 12.6 7.4 20 10 12.6 12.6 10 20 7.4 12.6 0 10 7.4 7.4Z"/></svg><span id="deckStepVerb4" style="flex:0 0 auto;margin:1px 6px 0 0;height:14px;padding:0 5px;border-radius:3px;font-size:9.5px;display:flex;align-items:center;"></span><div id="deckStepBody4" style="display:flex;flex-direction:column;min-width:0;"><span id="deckStepText4" style="line-height:1.4;"></span><span id="deckStepField4" style="display:none;margin-top:2px;padding:1px 5px;border-radius:4px;font-size:9.5px;line-height:1.35;font-weight:600;align-self:flex-start;box-sizing:border-box;"></span></div><span id="deckStepCnt4" style="flex:0 0 auto;margin-left:auto;padding:1px 5px;border-radius:4px;min-width:34px;text-align:center;font-family:'JetBrains Mono','Cascadia Mono',Consolas,monospace;font-size:10px;white-space:nowrap;"></span><div id="deckStepMini4" style="display:none;position:absolute;left:59px;right:6px;bottom:2px;height:2px;border-radius:1px;background:rgba(255,255,255,0.12);"><div id="deckStepMiniFill4" style="height:100%;width:0%;border-radius:1px;background:linear-gradient(180deg,#b8cdf0 0%,#9db8e6 55%,#7f9bcc 100%);"></div></div></div>
+            <div id="deckTaskStep5" style="display:none;align-items:flex-start;min-height:26px;padding:4px 6px;margin-bottom:3px;border-radius:6px;position:relative;border:1px solid transparent;"><svg id="deckStepStarDone5" viewBox="0 0 20 20" width="11" height="11" fill="#e8b65a" style="display:none;flex:0 0 auto;margin-right:6px;margin-top:2px;"><path d="M10 0 12.6 7.4 20 10 12.6 12.6 10 20 7.4 12.6 0 10 7.4 7.4Z"/></svg><svg id="deckStepStarNow5" viewBox="0 0 20 20" width="11" height="11" fill="#9db8e6" style="display:none;flex:0 0 auto;margin-right:6px;margin-top:2px;"><path d="M10 0 12.6 7.4 20 10 12.6 12.6 10 20 7.4 12.6 0 10 7.4 7.4Z"/></svg><svg id="deckStepStarLater5" viewBox="0 0 20 20" width="11" height="11" fill="rgba(163,170,194,0.45)" style="display:none;flex:0 0 auto;margin-right:6px;margin-top:2px;"><path d="M10 0 12.6 7.4 20 10 12.6 12.6 10 20 7.4 12.6 0 10 7.4 7.4Z"/></svg><span id="deckStepVerb5" style="flex:0 0 auto;margin:1px 6px 0 0;height:14px;padding:0 5px;border-radius:3px;font-size:9.5px;display:flex;align-items:center;"></span><div id="deckStepBody5" style="display:flex;flex-direction:column;min-width:0;"><span id="deckStepText5" style="line-height:1.4;"></span><span id="deckStepField5" style="display:none;margin-top:2px;padding:1px 5px;border-radius:4px;font-size:9.5px;line-height:1.35;font-weight:600;align-self:flex-start;box-sizing:border-box;"></span></div><span id="deckStepCnt5" style="flex:0 0 auto;margin-left:auto;padding:1px 5px;border-radius:4px;min-width:34px;text-align:center;font-family:'JetBrains Mono','Cascadia Mono',Consolas,monospace;font-size:10px;white-space:nowrap;"></span><div id="deckStepMini5" style="display:none;position:absolute;left:59px;right:6px;bottom:2px;height:2px;border-radius:1px;background:rgba(255,255,255,0.12);"><div id="deckStepMiniFill5" style="height:100%;width:0%;border-radius:1px;background:linear-gradient(180deg,#b8cdf0 0%,#9db8e6 55%,#7f9bcc 100%);"></div></div></div>
+            <div id="deckTaskStep6" style="display:none;align-items:flex-start;min-height:26px;padding:4px 6px;margin-bottom:3px;border-radius:6px;position:relative;border:1px solid transparent;"><svg id="deckStepStarDone6" viewBox="0 0 20 20" width="11" height="11" fill="#e8b65a" style="display:none;flex:0 0 auto;margin-right:6px;margin-top:2px;"><path d="M10 0 12.6 7.4 20 10 12.6 12.6 10 20 7.4 12.6 0 10 7.4 7.4Z"/></svg><svg id="deckStepStarNow6" viewBox="0 0 20 20" width="11" height="11" fill="#9db8e6" style="display:none;flex:0 0 auto;margin-right:6px;margin-top:2px;"><path d="M10 0 12.6 7.4 20 10 12.6 12.6 10 20 7.4 12.6 0 10 7.4 7.4Z"/></svg><svg id="deckStepStarLater6" viewBox="0 0 20 20" width="11" height="11" fill="rgba(163,170,194,0.45)" style="display:none;flex:0 0 auto;margin-right:6px;margin-top:2px;"><path d="M10 0 12.6 7.4 20 10 12.6 12.6 10 20 7.4 12.6 0 10 7.4 7.4Z"/></svg><span id="deckStepVerb6" style="flex:0 0 auto;margin:1px 6px 0 0;height:14px;padding:0 5px;border-radius:3px;font-size:9.5px;display:flex;align-items:center;"></span><div id="deckStepBody6" style="display:flex;flex-direction:column;min-width:0;"><span id="deckStepText6" style="line-height:1.4;"></span><span id="deckStepField6" style="display:none;margin-top:2px;padding:1px 5px;border-radius:4px;font-size:9.5px;line-height:1.35;font-weight:600;align-self:flex-start;box-sizing:border-box;"></span></div><span id="deckStepCnt6" style="flex:0 0 auto;margin-left:auto;padding:1px 5px;border-radius:4px;min-width:34px;text-align:center;font-family:'JetBrains Mono','Cascadia Mono',Consolas,monospace;font-size:10px;white-space:nowrap;"></span><div id="deckStepMini6" style="display:none;position:absolute;left:59px;right:6px;bottom:2px;height:2px;border-radius:1px;background:rgba(255,255,255,0.12);"><div id="deckStepMiniFill6" style="height:100%;width:0%;border-radius:1px;background:linear-gradient(180deg,#b8cdf0 0%,#9db8e6 55%,#7f9bcc 100%);"></div></div></div>
+            <div id="deckTaskMore" style="display:none;color:#a3aac2;text-align:right;margin-top:2px;"></div>
+        </div>
+        <div id="deckTaskRewards" style="margin-top:auto;height:18px;display:none;align-items:center;flex:0 0 auto;"><span id="deckTaskRwLabel" style="font-size:9.5px;color:#a3aac2;margin-right:6px;flex:0 0 auto;"></span><span id="deckTaskRw0" style="display:none;align-items:center;padding:0 6px;height:14px;border-radius:7px;font-size:9.5px;color:#e79bc4;background:rgba(231,155,196,0.12);border:1px solid rgba(231,155,196,0.40);margin-right:4px;flex:0 0 auto;"></span><span id="deckTaskRw1" style="display:none;align-items:center;padding:0 6px;height:14px;border-radius:7px;font-size:9.5px;color:#e79bc4;background:rgba(231,155,196,0.12);border:1px solid rgba(231,155,196,0.40);margin-right:4px;flex:0 0 auto;"></span><span id="deckTaskRw2" style="display:none;align-items:center;padding:0 6px;height:14px;border-radius:7px;font-size:9.5px;color:#e79bc4;background:rgba(231,155,196,0.12);border:1px solid rgba(231,155,196,0.40);margin-right:4px;flex:0 0 auto;"></span><span id="deckTaskRw3" style="display:none;align-items:center;padding:0 6px;height:14px;border-radius:7px;font-size:9.5px;color:#e79bc4;background:rgba(231,155,196,0.12);border:1px solid rgba(231,155,196,0.40);flex:0 0 auto;"></span></div>
+        <div id="deckTaskEmpty" style="display:none;margin-top:8px;flex:1 1 0;border-radius:8px;border:1px dashed rgba(232,182,90,0.35);flex-direction:column;align-items:center;justify-content:center;"><div id="deckTaskEmptyTitle" style="color:#cfd4e6;"></div><div id="deckTaskEmptySub" style="margin-top:4px;color:#8d93a8;"></div></div>
+    </div>
+</div>
+<div class="notice-toast" id="noticeToast"><div class="notice-toast-k"><span id="noticeToastMark"></span><span id="noticeToastKind"></span><span id="noticeToastQueue"></span></div><div class="notice-toast-b"><span id="noticeToastIcon"></span><div class="notice-toast-t"><span id="noticeToastTitle"></span><span id="noticeToastSub"></span></div></div><div id="noticeToastRewards"></div></div>
+<div class="nb-stage" id="nbStage" style="display:none">
+    <div class="nb-umbra" id="nbUmbra"></div>
+    <div class="nb-halo" id="nbHalo"></div>
+    <div class="nb-ring" id="nbRing0"></div>
+    <div class="nb-ring" id="nbRing1"></div>
+    <div class="nb-orbit" id="nbOrbit"><svg id="nbOrbitSvg" viewBox="0 0 100 100" width="116" height="116" style="display:block;width:116px;height:116px"><circle cx="50" cy="50" r="44" fill="none" stroke="currentColor" stroke-width="0.8" stroke-opacity="0.5"/><line x1="88.5" y1="50" x2="91.5" y2="50" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-opacity="0.75"/><line x1="77.22" y1="77.22" x2="79.35" y2="79.35" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-opacity="0.75"/><line x1="50" y1="88.5" x2="50" y2="91.5" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-opacity="0.75"/><line x1="22.78" y1="77.22" x2="20.65" y2="79.35" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-opacity="0.75"/><line x1="11.5" y1="50" x2="8.5" y2="50" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-opacity="0.75"/><line x1="22.78" y1="22.78" x2="20.65" y2="20.65" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-opacity="0.75"/><line x1="50" y1="11.5" x2="50" y2="8.5" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-opacity="0.75"/><line x1="77.22" y1="22.78" x2="79.35" y2="20.65" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-opacity="0.75"/><path d="M81.11 78.51L83.71 81.11L81.11 83.71L78.51 81.11Z" fill="currentColor"/><path d="M18.89 78.51L21.49 81.11L18.89 83.71L16.29 81.11Z" fill="currentColor"/><path d="M18.89 16.29L21.49 18.89L18.89 21.49L16.29 18.89Z" fill="currentColor"/><path d="M81.11 16.29L83.71 18.89L81.11 21.49L78.51 18.89Z" fill="currentColor"/></svg></div>
+    <div class="nb-dot" id="nbDot0"></div><div class="nb-dot" id="nbDot1"></div><div class="nb-dot" id="nbDot2"></div><div class="nb-dot" id="nbDot3"></div><div class="nb-dot" id="nbDot4"></div><div class="nb-dot" id="nbDot5"></div>
+    <div class="nb-emblem" id="nbEmblem"><div class="nb-swing" id="nbSwing"><svg id="nbSvgCard" viewBox="0 0 64 64" width="56" height="56" style="display:none;width:56px;height:56px"><path d="M22 8H38.5L48 17.5V51A5 5 0 0 1 43 56H22A5 5 0 0 1 17 51V13A5 5 0 0 1 22 8Z" fill="#10141f" fill-opacity="0.88" stroke="#e8b65a" stroke-width="1.8" stroke-linejoin="round"/><path d="M22 10.6H37.4L45.4 18.6V29Q32 26 19.6 29V13A2.4 2.4 0 0 1 22 10.6Z" fill="#ffffff" fill-opacity="0.07"/><path d="M38.5 8V14.5A3 3 0 0 0 41.5 17.5H48" fill="none" stroke="#e8b65a" stroke-width="1.6" stroke-linejoin="round" stroke-opacity="0.8"/><path d="M32.5 19.5L34.9 25.6L41 28L34.9 30.4L32.5 36.5L30.1 30.4L24 28L30.1 25.6Z" fill="#e8b65a"/><line x1="24" y1="43" x2="41" y2="43" stroke="#e8b65a" stroke-width="2.6" stroke-linecap="round"/><line x1="24" y1="48.5" x2="35" y2="48.5" stroke="#e8b65a" stroke-width="2.6" stroke-linecap="round" stroke-opacity="0.6"/></svg><svg id="nbSvgQuest" viewBox="0 0 64 64" width="56" height="56" style="display:none;width:56px;height:56px"><circle cx="32" cy="32" r="22.5" fill="#10141f" fill-opacity="0.88" stroke="#7fd19b" stroke-width="1.8"/><circle cx="32" cy="32" r="17.5" fill="none" stroke="#7fd19b" stroke-width="1.1" stroke-opacity="0.35"/><path d="M11.6 30A20.5 20.5 0 0 1 52.4 30Q32 34 11.6 30Z" fill="#ffffff" fill-opacity="0.07"/><path d="M23 32.5L29.2 38.7L41.5 25.8" fill="none" stroke="#7fd19b" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg><svg id="nbSvgGoal" viewBox="0 0 64 64" width="56" height="56" style="display:none;width:56px;height:56px"><path d="M32 4.5L59.5 32L32 59.5L4.5 32Z" fill="#10141f" fill-opacity="0.88" stroke="#f2d16b" stroke-width="1.8" stroke-linejoin="round"/><path d="M32 10.5L53.5 32L32 53.5L10.5 32Z" fill="none" stroke="#f2d16b" stroke-width="1" stroke-opacity="0.3" stroke-linejoin="round"/><path d="M32 8L53.5 29.5Q32 26 10.5 29.5Z" fill="#ffffff" fill-opacity="0.07"/><path d="M32 17Q34.6 29.4 47 32Q34.6 34.6 32 47Q29.4 34.6 17 32Q29.4 29.4 32 17Z" fill="#f2d16b"/><circle cx="32" cy="32" r="2.2" fill="#fff8dc"/></svg><svg id="nbSvgWarn" viewBox="0 0 64 64" width="56" height="56" style="display:none;width:56px;height:56px"><rect x="11" y="11" width="42" height="42" rx="10" fill="#10141f" fill-opacity="0.88" stroke="#ee8a95" stroke-width="1.8"/><rect x="15.5" y="15.5" width="33" height="33" rx="7" fill="none" stroke="#ee8a95" stroke-width="1" stroke-opacity="0.3"/><path d="M14 30V21A7 7 0 0 1 21 14H43A7 7 0 0 1 50 21V30Q32 26 14 30Z" fill="#ffffff" fill-opacity="0.07"/><line x1="32" y1="21.5" x2="32" y2="35.5" stroke="#ee8a95" stroke-width="5" stroke-linecap="round"/><circle cx="32" cy="43.5" r="3.1" fill="#ee8a95"/></svg><svg id="nbSvgMerged" viewBox="0 0 64 64" width="56" height="56" style="display:none;width:56px;height:56px"><rect x="18" y="8" width="34" height="40" rx="7" fill="#10141f" fill-opacity="0.7" stroke="#a3aac2" stroke-opacity="0.45" stroke-width="1.4"/><rect x="12" y="15" width="38" height="41" rx="8" fill="#10141f" fill-opacity="0.88" stroke="#e8b65a" stroke-width="1.8"/><path d="M15 31V23A5 5 0 0 1 20 18H42A5 5 0 0 1 47 23V31Q31 27 15 31Z" fill="#ffffff" fill-opacity="0.07"/><rect x="16.4" y="31.2" width="7.2" height="9.6" rx="1.6" fill="#e8b65a"/><circle cx="31" cy="36" r="4.4" fill="#7fd19b"/><rect x="37.8" y="31.8" width="8.4" height="8.4" rx="2" fill="#ee8a95"/></svg><item-icon id="nbItemIcon" style="display:none"></item-icon></div></div>
+    <div class="nb-flare" id="nbFlareH"></div>
+    <div class="nb-flare" id="nbFlareV"></div>
+    <div class="nb-photon" id="nbPhoton"></div>
+    <div class="nb-capwrap" id="nbCapWrap"><div class="nb-cap" id="nbCap"><div class="nb-tag" id="nbTag"><span class="nb-pip" id="nbPip"></span><span id="nbTagLabel"></span><b id="nbTagCode"></b></div><div class="nb-title" id="nbTitle"></div><div class="nb-sub" id="nbSub"></div><div class="nb-rw" id="nbRewards"><span id="nbRw0"></span><span id="nbRw1"></span><span id="nbRw2"></span><span id="nbRw3"></span></div><div class="nb-mix" id="nbMix"><span id="nbMix0"><span class="nb-pip" id="nbMixPip0"></span><span id="nbMixText0"></span></span><span id="nbMix1"><span class="nb-pip" id="nbMixPip1"></span><span id="nbMixText1"></span></span><span id="nbMix2"><span class="nb-pip" id="nbMixPip2"></span><span id="nbMixText2"></span></span><span id="nbMix3"><span class="nb-pip" id="nbMixPip3"></span><span id="nbMixText3"></span></span></div></div></div>
+    <div class="nb-seg" id="nbSeg0_0"></div><div class="nb-seg" id="nbSeg0_1"></div><div class="nb-seg" id="nbSeg0_2"></div><div class="nb-seg" id="nbSeg0_3"></div><div class="nb-seg" id="nbSeg0_4"></div><div class="nb-seg" id="nbSeg0_5"></div><div class="nb-seg" id="nbSeg0_6"></div><div class="nb-seg" id="nbSeg0_7"></div><div class="nb-seg" id="nbSeg0_8"></div><div class="nb-core" id="nbCore0"></div><div class="nb-head" id="nbHead0"></div><div class="nb-seg" id="nbSeg1_0"></div><div class="nb-seg" id="nbSeg1_1"></div><div class="nb-seg" id="nbSeg1_2"></div><div class="nb-seg" id="nbSeg1_3"></div><div class="nb-seg" id="nbSeg1_4"></div><div class="nb-seg" id="nbSeg1_5"></div><div class="nb-seg" id="nbSeg1_6"></div><div class="nb-seg" id="nbSeg1_7"></div><div class="nb-seg" id="nbSeg1_8"></div><div class="nb-core" id="nbCore1"></div><div class="nb-head" id="nbHead1"></div><div class="nb-seg" id="nbSeg2_0"></div><div class="nb-seg" id="nbSeg2_1"></div><div class="nb-seg" id="nbSeg2_2"></div><div class="nb-seg" id="nbSeg2_3"></div><div class="nb-seg" id="nbSeg2_4"></div><div class="nb-seg" id="nbSeg2_5"></div><div class="nb-seg" id="nbSeg2_6"></div><div class="nb-seg" id="nbSeg2_7"></div><div class="nb-seg" id="nbSeg2_8"></div><div class="nb-core" id="nbCore2"></div><div class="nb-head" id="nbHead2"></div><div class="nb-seg" id="nbSeg3_0"></div><div class="nb-seg" id="nbSeg3_1"></div><div class="nb-seg" id="nbSeg3_2"></div><div class="nb-seg" id="nbSeg3_3"></div><div class="nb-seg" id="nbSeg3_4"></div><div class="nb-seg" id="nbSeg3_5"></div><div class="nb-seg" id="nbSeg3_6"></div><div class="nb-seg" id="nbSeg3_7"></div><div class="nb-seg" id="nbSeg3_8"></div><div class="nb-core" id="nbCore3"></div><div class="nb-head" id="nbHead3"></div><div class="nb-glint" id="nbGlint0"></div><div class="nb-glint" id="nbGlint1"></div><div class="nb-glint" id="nbGlint2"></div><div class="nb-glint" id="nbGlint3"></div><div class="nb-glint" id="nbGlint4"></div><div class="nb-glint" id="nbGlint5"></div><div class="nb-glint" id="nbGlint6"></div><div class="nb-glint" id="nbGlint7"></div><div class="nb-glint" id="nbGlint8"></div><div class="nb-ripple" id="nbRip0_0"></div><div class="nb-ripple" id="nbRip0_1"></div><div class="nb-flash" id="nbFlash0"></div><div class="nb-ripple" id="nbRip1_0"></div><div class="nb-ripple" id="nbRip1_1"></div><div class="nb-flash" id="nbFlash1"></div><div class="nb-ripple" id="nbRip2_0"></div><div class="nb-ripple" id="nbRip2_1"></div><div class="nb-flash" id="nbFlash2"></div><div class="nb-ripple" id="nbRip3_0"></div><div class="nb-ripple" id="nbRip3_1"></div><div class="nb-flash" id="nbFlash3"></div>
+</div>
+</body>
+</html>

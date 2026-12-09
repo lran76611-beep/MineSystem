@@ -1,0 +1,271 @@
+/* Goal-board styles: Day/Night Amber editorial star-map & route sheet (Zero-FBO, AUI 1.2.7 safe). */
+.opus-goals .goal-body { flex: 1 1 auto; min-height: 0; display: flex; gap: 10px; }
+.opus-goals .goal-side { flex: 0 1 168px; min-width: 96px; min-height: 0; display: flex; flex-direction: column; gap: 5px; }
+.opus-goals .goal-side-head { flex: 0 0 auto; color: var(--aisys-ink-muted); font-size: var(--aisys-font-sm); letter-spacing: 1px; }
+.opus-goals .goal-sets { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding-right: 3px; }
+.opus-goals .goal-set,
+.opus-goals .goal-chapter {
+    box-sizing: border-box;
+    cursor: pointer;
+    transition: transform var(--dur-hover) var(--ease-gentle);
+}
+.opus-goals .goal-set {
+    padding: 5px 7px;
+    border: 1px solid transparent;
+    border-left: 3px solid var(--line);
+    border-radius: var(--aisys-radius-sm);
+    background-color: var(--paper);
+    box-shadow: var(--aisys-shadow-sm);
+}
+.opus-goals .goal-set:hover,
+.opus-goals .goal-chapter:hover {
+    transform: translateY(-1px);
+    background-color: var(--silver-2);
+}
+.opus-goals .goal-set:active,
+.opus-goals .goal-chapter:active {
+    transform: scale(0.985);
+    transition-duration: var(--dur-press);
+}
+.opus-goals .goal-set.selected,
+.opus-goals .goal-set.active {
+    border-left: 3px solid var(--amber);
+    background-color: var(--amber-soft);
+}
+.opus-goals .goal-set .n { color: var(--ink); }
+.opus-goals .goal-chapter {
+    margin-left: 10px;
+    padding: 3px 6px 3px 10px;
+    border: 0;
+    border-left: 2px solid var(--aisys-edge);
+    border-radius: var(--aisys-radius-sm);
+    color: var(--aisys-ink-dim);
+    font-size: var(--aisys-font-sm);
+}
+.opus-goals .goal-chapter.picked,
+.opus-goals .goal-chapter.active {
+    border-left: 2px solid var(--amber);
+    background-color: var(--amber-soft);
+    color: var(--ink);
+}
+.opus-goals .goal-content { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+/* The star map keeps the chapter's real proportions: AisysGoalsUi.fitGraphHeight sets the height inline
+   from the chapter's shape (wide chapters get a low strip, tall ones up to 55% of the column) and
+   paintGraph draws both axes at one scale, centred. 150px is only the first-frame height. */
+.opus-goals .goal-graph {
+    position: relative;
+    flex: 0 0 150px;
+    min-height: 120px;
+    overflow: hidden;
+    box-sizing: border-box;
+    border: 1px solid var(--aisys-edge);
+    border-radius: var(--aisys-radius-sm);
+    background-color: var(--aisys-panel-deep);
+    box-shadow: var(--aisys-shadow-sm);
+}
+.theme-dark .opus-goals .goal-graph {
+    border-color: #3F4862;
+    background-color: #1B2136;
+}
+.theme-light .opus-goals .goal-graph {
+    border-color: #C9B99B;
+    background-color: #FCFBFA;
+}
+/* Links and stars are painted on .graph-canvas by AisysGoalsUi.paintGraph; each .graph-node is an
+   invisible click target over its star, centred with fixed margins (AUI resolves translate(-50%) once). */
+.opus-goals .graph-canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+.opus-goals .graph-node { position: absolute; width: 20px; height: 20px; min-width: 0; min-height: 0; margin: -10px 0 0 -10px; padding: 0; border: 0; border-radius: 10px; background: transparent; cursor: pointer; font: inherit; }
+.opus-goals .graph-node:hover { background-color: rgba(217, 164, 65, 0.14); }
+.opus-goals .goal-toolbar { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.opus-goals .goal-toolbar-gap { flex: 1 1 0; min-width: 0; }
+.opus-goals .goal-tabs { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 5px; }
+.opus-goals .goal-tabs .btn {
+    background-color: var(--paper);
+    color: var(--aisys-ink-dim);
+    border: 1px solid var(--line);
+    transition: transform var(--dur-hover) var(--ease-gentle);
+}
+.opus-goals .goal-tabs .btn:hover {
+    transform: translateY(-1px);
+    background-color: var(--silver-2);
+    color: var(--ink);
+}
+.opus-goals .goal-tabs .btn:active {
+    transform: scale(0.985);
+    transition-duration: var(--dur-press);
+}
+.opus-goals .goal-tabs .btn.active {
+    background-color: var(--amber-soft);
+    color: var(--ink);
+    border-color: var(--amber);
+}
+.opus-goals .goal-tabs .btn.jump-recent {
+    background-color: var(--sky);
+    color: var(--sky-ink);
+    border-color: var(--line);
+}
+.opus-goals .goal-tabs .btn.jump-recent.jump-unclaimed {
+    background-color: var(--amber-soft);
+    color: var(--ink);
+    border-color: var(--amber);
+}
+.opus-goals .goal-tabs .btn.jump-recent:hover {
+    background-color: var(--amber-soft);
+    color: var(--ink);
+    border-color: var(--amber);
+}
+.opus-goals .goal-legend { flex: 0 0 auto; display: flex; align-items: center; gap: 12px; color: var(--aisys-ink-muted); font-size: var(--aisys-font-sm); }
+.opus-goals .legend-item { display: flex; align-items: center; gap: 4px; }
+.opus-goals .legend-star { width: 10px; height: 10px; flex: 0 0 auto; }
+.opus-goals .legend-star.locked { color: var(--ink-disabled); background-color: var(--silver-disabled); border-radius: 5px; }
+.opus-goals .detail { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 3px; }
+.opus-goals .detail.aisys-stagger > .node { animation: aisys-rise var(--dur-glide) var(--ease-gentle) both; }
+.opus-goals .detail.aisys-stagger > .node:nth-child(2) { animation-delay: 35ms; }
+.opus-goals .detail.aisys-stagger > .node:nth-child(3) { animation-delay: 70ms; }
+.opus-goals .detail.aisys-stagger > .node:nth-child(4) { animation-delay: 105ms; }
+.opus-goals .detail.aisys-stagger > .node:nth-child(5) { animation-delay: 140ms; }
+.opus-goals .detail.aisys-stagger > .node:nth-child(6) { animation-delay: 175ms; }
+.opus-goals .detail.aisys-stagger > .node:nth-child(7) { animation-delay: 210ms; }
+.opus-goals .detail.aisys-stagger > .node:nth-child(n+8) { animation-delay: 245ms; }
+
+.opus-goals .node {
+    box-sizing: border-box;
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--line);
+    border-radius: var(--aisys-radius-sm);
+    background-color: var(--paper);
+    box-shadow: var(--aisys-shadow-sm);
+    transition: transform var(--dur-hover) var(--ease-gentle);
+}
+.opus-goals .node:hover:not(.locked) {
+    transform: translateY(-1px);
+    box-shadow: var(--lift-shadow);
+}
+.opus-goals .node:active:not(.locked) {
+    transform: scale(0.985);
+    transition-duration: var(--dur-press);
+}
+.opus-goals .node.done {
+    border-left: 3px solid var(--success);
+    background-color: var(--paper-muted);
+    color: var(--aisys-ink-dim);
+}
+.opus-goals .node.unclaimed { border-left: 3px solid var(--amber); }
+.opus-goals .node.available { border-left: 3px solid var(--sky-ink); }
+.opus-goals .node.locked {
+    border-left: 3px solid var(--line);
+    background-color: var(--paper-locked);
+    color: var(--ink-disabled);
+}
+.opus-goals .node.locked .t { color: var(--ink-disabled); }
+.opus-goals .node.locked:hover,
+.opus-goals .node.locked:active { transform: none; box-shadow: var(--aisys-shadow-sm); }
+.opus-goals .node.focused { box-shadow: 0 0 3px 2px var(--aisys-lavender); }
+.opus-goals .node .t { color: var(--ink); font-weight: 600; }
+.opus-goals .node .m { color: var(--aisys-ink-dim); font-size: var(--aisys-font-sm); }
+.opus-goals .dependency-link { margin: 0; padding: 0; border: 0; background: transparent; color: var(--sky-ink); cursor: pointer; font: inherit; text-decoration: underline; }
+.opus-goals .goal-action {
+    margin: 4px 4px 0 0;
+    padding: 3px 9px;
+    border: 1px solid var(--line);
+    border-radius: var(--aisys-radius-sm);
+    background-color: var(--silver);
+    color: var(--ink);
+    cursor: pointer;
+    font: inherit;
+    font-size: var(--aisys-font-sm);
+    transition: transform var(--dur-hover) var(--ease-gentle);
+}
+.opus-goals .goal-action:hover:not(:disabled) {
+    transform: translateY(-1px);
+    background-color: var(--silver-2);
+}
+.opus-goals .goal-action:active:not(:disabled) {
+    transform: scale(0.985);
+    transition-duration: var(--dur-press);
+}
+.opus-goals .goal-action:disabled {
+    background-color: var(--silver-disabled);
+    color: var(--ink-disabled);
+    border-color: var(--line-dim);
+    box-shadow: none;
+    cursor: default;
+    transform: none;
+}
+.opus-goals .choice { padding: 6px 8px; border: 2px solid var(--amber); border-radius: var(--aisys-radius-sm); background-color: var(--amber-soft); color: var(--ink); }
+.opus-goals .chapter { margin-top: 8px; padding: 4px 6px; color: var(--aisys-ink); font-weight: 600; border-bottom: 1px solid var(--aisys-edge); background-color: var(--aisys-panel-deep); }
+.opus-goals .hint { flex: 0 0 auto; color: var(--aisys-ink-muted); font-size: var(--aisys-font-sm); }
+
+/* Editorial Route Sheet (#packRoutePanel)
+   Keep #packRoutePanel transform-free (no scale/unfold animation) so ApricityUI's RenderNode.isFullyCulled
+   culls off-screen .route-line children against the overflow clip box from frame 1 and never multiplies
+   FontAtlas entries across intermediate animation scales. */
+.opus-goals #packRoutePanel {
+    display: none;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    width: 100%;
+    box-sizing: border-box;
+    margin: 6px 0;
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--amber);
+    border-radius: 8px;
+    background-color: var(--paper);
+    box-shadow: var(--aisys-shadow-paper);
+}
+.opus-goals #packRoutePanel.open {
+    display: flex;
+}
+.opus-goals #packRouteStatus {
+    flex: 0 0 auto;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 8px 14px;
+    background-color: var(--aisys-panel-deep);
+    border-bottom: 1px solid var(--line);
+    color: var(--ink);
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    white-space: pre-wrap;
+}
+.opus-goals #packRouteStatus.ok { color: var(--success); }
+.opus-goals #packRouteStatus.error { color: var(--error); background-color: var(--aisys-bubble-error); }
+.opus-goals #packRouteText {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12px 14px;
+    color: var(--ink);
+    line-height: 1.6;
+}
+.opus-goals #packRouteText .route-line {
+    flex: 0 0 auto;
+    width: 100%;
+    box-sizing: border-box;
+    white-space: pre-wrap;
+    color: var(--ink);
+    line-height: 1.55;
+}
+.opus-goals #packRouteText .route-line.route-heading {
+    margin-top: 8px;
+    color: var(--amber);
+    font-weight: 600;
+}
+.opus-goals #packRouteText .route-line.route-heading:first-child {
+    margin-top: 0;
+}
+.opus-goals #packRouteText .route-gap {
+    flex: 0 0 auto;
+    height: 8px;
+}
+
+@media (max-width: 720px) {
+    .opus-goals .goal-body { gap: 6px; }
+    .opus-goals .goal-side { flex: 0 1 132px; }
+}

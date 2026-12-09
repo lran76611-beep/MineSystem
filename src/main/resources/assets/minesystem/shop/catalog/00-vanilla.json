@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "categories": [
+    { "id": "basics",  "label": "基础物资", "labelKey": "minesystem.shop.category.basics",  "icon": "minecraft:bread",          "order": 10 },
+    { "id": "gear",    "label": "装备工具", "labelKey": "minesystem.shop.category.gear",    "icon": "minecraft:iron_pickaxe",   "order": 20 },
+    { "id": "explore", "label": "探索",     "labelKey": "minesystem.shop.category.explore", "icon": "minecraft:ender_pearl",    "order": 30 },
+    { "id": "kits",    "label": "礼包",     "labelKey": "minesystem.shop.category.kits",    "icon": "minecraft:chest",          "order": 40 },
+    { "id": "rare",    "label": "稀有",     "labelKey": "minesystem.shop.category.rare",    "icon": "minecraft:diamond",        "order": 50 }
+  ],
+  "entries": [
+    { "id": "bread_16",        "category": "basics",  "price": 15,  "type": "item", "item": "minecraft:bread",         "count": 16 },
+    { "id": "cooked_beef_8",   "category": "basics",  "price": 20,  "type": "item", "item": "minecraft:cooked_beef",   "count": 8 },
+    { "id": "torch_32",        "category": "basics",  "price": 10,  "type": "item", "item": "minecraft:torch",         "count": 32 },
+    { "id": "oak_log_32",      "category": "basics",  "price": 20,  "type": "item", "item": "minecraft:oak_log",       "count": 32 },
+    { "id": "coal_16",         "category": "basics",  "price": 20,  "type": "item", "item": "minecraft:coal",          "count": 16 },
+
+    { "id": "iron_pickaxe",    "category": "gear",    "price": 60,  "type": "item", "item": "minecraft:iron_pickaxe",
+      "line": "石镐挖不动钻石。有了这把，往下挖就有底气了。", "lineKey": "minesystem.shop.entry.iron_pickaxe.line" },
+    { "id": "iron_sword",      "category": "gear",    "price": 50,  "type": "item", "item": "minecraft:iron_sword" },
+    { "id": "shield",          "category": "gear",    "price": 30,  "type": "item", "item": "minecraft:shield" },
+    { "id": "bow",             "category": "gear",    "price": 30,  "type": "item", "item": "minecraft:bow" },
+    { "id": "arrow_32",        "category": "gear",    "price": 20,  "type": "item", "item": "minecraft:arrow",         "count": 32 },
+
+    { "id": "red_bed",         "category": "explore", "price": 25,  "type": "item", "item": "minecraft:red_bed",
+      "limit": { "count": 1, "per": "forever" } },
+    { "id": "water_bucket",    "category": "explore", "price": 30,  "type": "item", "item": "minecraft:water_bucket" },
+    { "id": "ender_pearl_2",   "category": "explore", "price": 80,  "type": "item", "item": "minecraft:ender_pearl",   "count": 2 },
+    { "id": "map",             "category": "explore", "price": 15,  "type": "item", "item": "minecraft:map" },
+
+    {
+      "id": "starter_kit", "category": "kits", "price": 40, "type": "command",
+      "name": "新手补给", "nameKey": "minesystem.shop.entry.starter_kit",
+      "description": "一套石质工具和一组面包，只能领一次。", "descriptionKey": "minesystem.shop.entry.starter_kit.desc",
+      "line": "刚落地的时候最缺的不是钻石，是一把能用的镐和一口热饭。先拿这个。", "lineKey": "minesystem.shop.entry.starter_kit.line",
+      "icon": "minecraft:stone_pickaxe",
+      "contents": [
+        { "item": "minecraft:stone_pickaxe", "count": 1 },
+        { "item": "minecraft:stone_axe", "count": 1 },
+        { "item": "minecraft:stone_shovel", "count": 1 },
+        { "item": "minecraft:bread", "count": 16 }
+      ],
+      "commands": [
+        "give @s minecraft:stone_pickaxe",
+        "give @s minecraft:stone_axe",
+        "give @s minecraft:stone_shovel",
+        "give @s minecraft:bread 16"
+      ],
+      "limit": { "count": 1, "per": "forever" }
+    },
+    {
+      "id": "daily_supplies", "category": "kits", "price": 30, "type": "command",
+      "name": "每日补给", "nameKey": "minesystem.shop.entry.daily_supplies",
+      "description": "十六个火把和八块熟牛排，每个游戏日一次。", "descriptionKey": "minesystem.shop.entry.daily_supplies.desc",
+      "line": "天黑前点上火把，饿了有肉。每天来拿一次就够了。", "lineKey": "minesystem.shop.entry.daily_supplies.line",
+      "icon": "minecraft:chest",
+      "contents": [
+        { "item": "minecraft:torch", "count": 16 },
+        { "item": "minecraft:cooked_beef", "count": 8 }
+      ],
+      "commands": [
+        "give @s minecraft:torch 16",
+        "give @s minecraft:cooked_beef 8"
+      ],
+      "limit": { "count": 1, "per": "day" }
+    },
+
+    { "id": "golden_apple",    "category": "rare",    "price": 150, "type": "item", "item": "minecraft:golden_apple" },
+    { "id": "experience_8",    "category": "rare",    "price": 60,  "type": "item", "item": "minecraft:experience_bottle", "count": 8 },
+    { "id": "name_tag",        "category": "rare",    "price": 60,  "type": "item", "item": "minecraft:name_tag" },
+    { "id": "diamond",         "category": "rare",    "price": 250, "type": "item", "item": "minecraft:diamond",
+      "line": "想好用在哪儿再换，一天就这么几颗。", "lineKey": "minesystem.shop.entry.diamond.line",
+      "limit": { "count": 3, "per": "realday" } }
+  ]
+}

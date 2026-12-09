@@ -1,0 +1,13 @@
+{
+  "id": "siliconflow-global",
+  "name": "SiliconFlow Global（国际 · 音色克隆）",
+  "description": "海外节点（api.siliconflow.com），支持与国内站相同的 CosyVoice2 / IndexTTS-2 音色克隆，可与 SiliconFlow Global 语音识别共用同一把 API Key。",
+  "kind": "openai",
+  "baseUrl": "https://api.siliconflow.com/v1",
+  "path": "/audio/speech",
+  "inputField": "input",
+  "modelField": "model",
+  "voiceField": "voice",
+  "formatField": "response_format",
+  "clonePath": "/uploads/audio/voice"
+}

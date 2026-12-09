@@ -1,0 +1,151 @@
+/* Compact 4-tab Opus Amber in-game usage guide (screens/guide.html). */
+
+.guide-app {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    padding: 18px 24px 20px;
+    gap: 14px;
+    box-sizing: border-box;
+    min-height: 0;
+}
+
+.guide-top {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    flex: 0 0 auto;
+}
+
+.guide-top .bar-spacer {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.guide-title-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.guide-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--ink);
+    line-height: 1.2;
+}
+
+.guide-sub {
+    font-size: 11px;
+    color: var(--ink-soft);
+    line-height: 1.3;
+}
+
+.guide-tabs {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    flex: 0 0 auto;
+}
+
+.guide-tab {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: transparent;
+    color: var(--ink-soft);
+    font-size: 12px;
+    line-height: 1.2;
+    white-space: nowrap;
+    box-sizing: border-box;
+    cursor: pointer;
+}
+
+.guide-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px 18px;
+}
+
+.guide-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.guide-card {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    width: 100%;
+    padding: 12px 14px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: var(--silver-2);
+    box-sizing: border-box;
+}
+
+.guide-card-head {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+}
+
+.guide-badge {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(217, 164, 65, 0.18);
+    color: var(--amber);
+    font-size: 11px;
+    font-weight: 700;
+    flex: 0 0 auto;
+}
+
+.guide-card-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--ink);
+    line-height: 1.35;
+}
+
+.guide-card-text {
+    width: 100%;
+    font-size: 12.5px;
+    color: var(--ink-soft);
+    line-height: 1.65;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.guide-foot {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+    flex: 0 0 auto;
+    padding-top: 4px;
+}
+
+.guide-foot-note {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 11.5px;
+    color: var(--ink-soft);
+    line-height: 1.4;
+}

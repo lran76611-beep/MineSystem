@@ -1,0 +1,615 @@
+/* Native AUI adaptation of the user's Amber Book-Page pack.
+   Keep this screen-only: the transparent HUD imports tokens.css alone. This sheet
+   maps the pack's paper/silver/amber/sky/oxblood roles onto existing screen classes;
+   it does not recreate the web pages or add their unsupported layout primitives. */
+
+:root {
+    font-size: 9px;
+    --amber: #D9A441;
+    --amber-soft: #F5E6C4;
+    --oxblood: #8E2F3A;
+    --paper: #FCFBFA;
+    --glass: rgba(252, 251, 250, 0.88);
+    --silver: #E7E6EE;
+    --silver-2: rgba(236, 241, 248, 0.92);
+    --line: #D5D4E0;
+    --ink: #2F2B33;
+    --ink-soft: #76748A;
+    --sky: #DFE9F6;
+    --sky-ink: #6F8FBF;
+    --error: #9A3442;
+    --success: #56846A;
+    --success-soft: #E6F1E9;
+    --aisys-canvas: #E9E8F2;
+    --aisys-panel: #FCFBFA;
+    --aisys-paper-light: #FCFBFA;
+    --aisys-paper-shade: #FCFBFA;
+    --aisys-panel-alt: #ECF1F8;
+    --aisys-panel-deep: #F1F0F4;
+    --aisys-slot: #E7E6EE;
+    --aisys-edge: #D5D4E0;
+    --aisys-edge-soft: #BFCDE3;
+    --aisys-ink: #2F2B33;
+    --aisys-ink-dim: #6B6980;
+    --aisys-ink-muted: #76748A;
+    --aisys-ink-on-accent: #2F2B33;
+    --aisys-ink-on-rose: #2F2B33;
+    --aisys-lavender: #D9A441;
+    --aisys-lavender-deep: #B47B20;
+    --aisys-lavender-soft: #F5E6C4;
+    --aisys-rose: #D9A441;
+    --aisys-rose-deep: #C8912E;
+    --aisys-rose-soft: #F5E6C4;
+    --aisys-sage: #56846A;
+    --aisys-honey: #D9A441;
+    --aisys-danger: #9A3442;
+    --aisys-heading: #6F8FBF;
+    --aisys-label: #8E2F3A;
+    --aisys-code: #39705E;
+    --aisys-number: #4D74A8;
+    --aisys-badge: #8E2F3A;
+    --aisys-bubble-ai: #FCFBFA;
+    --aisys-bubble-user: #DFE9F6;
+    --aisys-bubble-error: #F6D9DC;
+    --aisys-gap: 1.1rem;
+    --aisys-pad: 1.2rem;
+    --aisys-radius-sm: 0.35rem;
+    --aisys-radius-md: 0.75rem;
+    --aisys-radius-lg: 1.3rem;
+    --aisys-radius-pill: 999px;
+    --aisys-font-sm: 0.85rem;
+    --aisys-font-md: 1rem;
+    --aisys-font-lg: 1.2rem;
+    --aisys-shadow-sm: 0 1px 3px rgba(60, 80, 120, 0.08);
+    --aisys-shadow-md: 0 2px 6px rgba(60, 80, 120, 0.10);
+    --aisys-shadow-paper: 0 2px 6px rgba(60, 80, 120, 0.10);
+    --aisys-shadow-glow: 0 1px 4px rgba(111, 143, 191, 0.34);
+}
+
+/* AisysGuiScreen restores the runtime root classes after AUI 1.2.7's body-only
+   template normalization. Day/night is session-local and never changes HUD tokens. */
+html.theme-dark {
+    --amber-soft: #4A3D24;
+    --paper: #242A3C;
+    --glass: rgba(36, 42, 60, 0.90);
+    --silver: #323A50;
+    --silver-2: rgba(40, 47, 68, 0.92);
+    --line: #3F4862;
+    --ink: #ECEEF6;
+    --ink-soft: #A3AAC2;
+    --sky: #2E3B58;
+    --sky-ink: #9DB8E6;
+    --error: #E58C97;
+    --success: #9ACA9F;
+    --success-soft: #283B38;
+    --aisys-canvas: #171C33;
+    --aisys-panel: #242A3C;
+    --aisys-paper-light: #242A3C;
+    --aisys-paper-shade: #242A3C;
+    --aisys-panel-alt: #282F44;
+    --aisys-panel-deep: #282F44;
+    --aisys-slot: #323A50;
+    --aisys-edge: #3F4862;
+    --aisys-edge-soft: #53617E;
+    --aisys-ink: #ECEEF6;
+    --aisys-ink-dim: #C5CADB;
+    --aisys-ink-muted: #A3AAC2;
+    --aisys-ink-on-accent: #2F2B33;
+    --aisys-ink-on-rose: #2F2B33;
+    --aisys-lavender-soft: #4A3D24;
+    --aisys-rose-soft: #4A3D24;
+    --aisys-danger: #E58C97;
+    --aisys-bubble-ai: #242A3C;
+    --aisys-bubble-user: #2E3B58;
+    --aisys-bubble-error: #3B2938;
+    --aisys-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.22);
+    --aisys-shadow-md: 0 2px 6px rgba(0, 0, 0, 0.28);
+    --aisys-shadow-paper: 0 2px 6px rgba(0, 0, 0, 0.28);
+    --aisys-shadow-glow: 0 1px 4px rgba(157, 184, 230, 0.34);
+}
+
+html { background: var(--aisys-canvas); }
+html.chat-sky, html.native-sky { background: transparent; }
+body {
+    background: transparent;
+    color: var(--aisys-ink);
+    font-size: 1.05rem;
+    line-height: 1.85;
+}
+body::before { display: none; animation: none; }
+.aisys-particles { display: none; }
+
+/* Shared reference geometry: 1rem here is the pack's 18px unit at the requested
+   AUI 2x scale (9 CSS px). Percent/flex page tracks remain screen-owned. */
+.app {
+    box-sizing: border-box;
+    padding: 1.2rem 1.4rem 1.4rem;
+    gap: 1.1rem;
+    max-width: 1320px;
+    margin-left: auto;
+    margin-right: auto;
+}
+.app .bar {
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+    gap: 1rem;
+    box-sizing: border-box;
+    padding: 0.6rem 0.9rem 0.6rem 1.5rem;
+    border: 1px solid var(--line);
+    border-left: 2px solid var(--amber);
+    border-radius: 1.1rem;
+    background: var(--glass);
+    color: var(--ink);
+    box-shadow: var(--aisys-shadow-paper);
+}
+.app .title {
+    flex: 0 0 auto;
+    color: var(--ink);
+    font-size: 1.2rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+}
+.app .title .mark {
+    display: inline-block;
+    width: 0.65rem;
+    height: 0.65rem;
+    margin-right: 0.45rem;
+    border-radius: 50%;
+    background: var(--amber);
+}
+.app .status {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.2rem 0.75rem;
+    border-radius: 1rem;
+    background: var(--amber-soft);
+    color: var(--ink);
+    font-size: 0.85rem;
+}
+.app .status:empty { display: none; }
+.app .status::before {
+    content: "";
+    flex: 0 0 auto;
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: 50%;
+    background: var(--amber);
+}
+.app .status[data-state="error"] {
+    background: var(--aisys-bubble-error);
+    color: var(--ink);
+}
+.app .status[data-state="error"]::before { background: var(--oxblood); }
+.app .status[data-state="busy"]::before,
+.app .status[data-state="saving"]::before { animation: aisys-amber-pulse var(--dur-breathe) var(--ease-breathe) infinite; }
+@keyframes aisys-amber-pulse {
+    0%, 100% { transform: scale(0.82); background-color: var(--pulse-rest); }
+    50%      { transform: scale(1);    background-color: var(--pulse-peak); }
+}
+
+/* Neutral silver controls, amber selection, and a real visible keyboard focus. */
+.app .btn,
+.app .close {
+    flex: 0 0 auto;
+    min-height: 18px;
+    padding: 0.35rem 0.9rem;
+    border: 1px solid var(--line);
+    border-radius: 2rem;
+    background: var(--silver);
+    color: var(--ink);
+    box-shadow: none;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 0.85rem;
+    line-height: 1.25;
+    transition: transform var(--dur-hover) var(--ease-gentle);
+}
+.app .close { width: 2.3rem; height: 2.3rem; padding: 0; }
+.app .btn:hover,
+.app .close:hover { border-color: var(--sky-ink); background: var(--silver); }
+.app .btn:hover { transform: translateY(-1px); }
+.app .close:hover { transform: scale(1.04); }
+.app .btn:active { transform: translateY(0); }
+.app .close:active { transform: scale(0.96); }
+.app .btn:focus,
+.app .close:focus,
+.app .theme-toggle:focus,
+.app .sky-mode:focus,
+.app .web-chat-toggle:focus,
+.app input:focus,
+.app select:focus,
+.app textarea:focus {
+    border-color: var(--sky-ink);
+    box-shadow: var(--aisys-shadow-glow);
+}
+.app .btn.primary {
+    border-color: var(--amber);
+    background: var(--amber);
+    color: #2F2B33;
+    box-shadow: none;
+}
+.app .btn.primary:hover { border-color: #C8912E; background: #E0AF50; }
+.app .btn.danger { border-color: var(--line); background: transparent; color: var(--oxblood); }
+.app .btn.danger:hover { border-color: var(--oxblood); background: var(--aisys-bubble-error); }
+.app .btn[disabled],
+.app .btn.disabled,
+.app .btn.is-disabled,
+.app .close[disabled],
+.app input[disabled],
+.app select[disabled],
+.app textarea[disabled] {
+    border-color: var(--line-dim);
+    background-color: var(--silver-disabled);
+    color: var(--ink-disabled);
+    box-shadow: none;
+    cursor: default;
+    transform: none;
+    transition: none;
+}
+.app .btn[disabled]:hover,
+.app .btn.disabled:hover,
+.app .close[disabled]:hover { transform: none; }
+
+.app .panel,
+.app .detail {
+    border: 1px solid var(--line);
+    border-radius: 1.3rem;
+    background: var(--paper);
+    color: var(--ink);
+    box-shadow: var(--aisys-shadow-paper);
+}
+.app .slot,
+.app .source,
+.app .model,
+.app .set,
+.app .node,
+.app .quest,
+.app .chapter,
+.app .chapter-row,
+.app .card-row,
+.app .slots > .slot {
+    border-color: var(--line);
+    border-radius: 0.35rem 0.9rem 0.9rem 0.9rem;
+    background: var(--paper);
+    color: var(--ink);
+    box-shadow: var(--aisys-shadow-sm);
+}
+.app .source,
+.app .model,
+.app .set,
+.app .node,
+.app .quest,
+.app .chapter,
+.app .card-row {
+    border-left: 2px solid var(--line);
+}
+.app .source:hover,
+.app .model:hover,
+.app .set:hover,
+.app .chapter-row:hover,
+.app .card-row:hover,
+.app .slots > .slot:hover,
+.app .slot:hover { background: var(--silver-2); border-color: var(--sky-ink); }
+.app .source.active,
+.app .model.current,
+.app .set.active,
+.app .chapter-row.picked,
+.app .card-row.active,
+.app .slot.selected {
+    border-color: var(--amber);
+    background: var(--amber-soft);
+    color: var(--ink);
+}
+.app .source .n,
+.app .model .mc-id,
+.app .set .n,
+.app .node .t,
+.app .quest .q-title,
+.app .chapter-title,
+.app .slot .n,
+.app .field label,
+.app .name,
+.app .voice,
+.app .summary,
+.app .readout,
+.app .card-head .card-title { color: var(--ink); }
+.app .side-head,
+.app .sec,
+.app .hint,
+.app .meta,
+.app .mc-meta,
+.app .mc-note,
+.app .mc-ctx,
+.app .source .m,
+.app .set .d,
+.app .node .m,
+.app .q-desc,
+.app .step,
+.app .slot .m,
+.app .detail-source,
+.app .card-head .card-go { color: var(--ink-soft); }
+.app .err,
+.app .error { color: var(--error); }
+.app .meta,
+.app .node .h,
+.app .step.done,
+.app .quest.finished { color: var(--success); }
+.app .node.done { border-left-color: var(--success); }
+.app .node.unclaimed { border-left-color: var(--amber); }
+.app .node.available { border-left-color: var(--sky-ink); }
+.app .node.locked { border-left-color: var(--line); }
+.app input[type="text"],
+.app input[type="password"],
+.app input:not([type]),
+.app select,
+.app textarea,
+.app .aisys-field,
+.app .aisys-select {
+    border-color: var(--line);
+    border-radius: 0.75rem;
+    background: var(--paper);
+    color: var(--ink);
+    box-shadow: none;
+}
+.app input::placeholder,
+.app textarea::placeholder { color: var(--ink-soft); }
+.app .aisys-select,
+.app .aisys-field { background: var(--silver); }
+.app .aisys-select:hover,
+.app .aisys-field:hover { border-color: var(--sky-ink); background: var(--silver); }
+.app .badge { border-radius: 1rem; background: var(--silver); color: var(--ink-soft); }
+.app .badge.success { background: var(--success-soft); color: var(--success); }
+.app .badge.warning { background: var(--amber-soft); color: var(--ink); }
+.app .badge.danger { background: var(--aisys-bubble-error); color: var(--error); }
+.app .badge.info { background: var(--sky); color: var(--ink); }
+.app .side-head { border-left-color: var(--amber); }
+.app .sep { background: var(--line); }
+.app .readout { border-color: var(--line); border-radius: 0.35rem; background: var(--silver-2); }
+.app .choice,
+.app .branch-btn { border-color: var(--amber); background: var(--amber-soft); color: var(--ink); }
+.app .branch-btn:hover { background: var(--amber); color: var(--aisys-ink-on-accent); }
+.app .goal-tabs .btn[aria-selected="true"] {
+    border-color: var(--amber) !important;
+    background: var(--amber) !important;
+    color: var(--aisys-ink-on-accent) !important;
+}
+
+/* Newly inserted list rows carry a small state-arrival nudge; the bounded delays
+   keep the collection readable rather than turning whole pages into a cascade. */
+.app .sources > .source,
+.app .models > .model,
+.app .sets > .set,
+.app .sets .chapter-row,
+.app .list > .quest,
+.app .slots > .slot,
+.app .chapters > .chapter,
+.app .rows > .dimension,
+.app .cards > .card {
+    animation: aisys-amber-list-enter 260ms cubic-bezier(0.22, 1.2, 0.36, 1) both;
+}
+.app .sources > :nth-child(2),
+.app .models > :nth-child(2),
+.app .sets > :nth-child(2),
+.app .sets .chapter-row:nth-child(2),
+.app .list > :nth-child(2),
+.app .slots > :nth-child(2),
+.app .chapters > :nth-child(2),
+.app .rows > :nth-child(2),
+.app .cards > :nth-child(2) { animation-delay: 32ms; }
+.app .sources > :nth-child(3),
+.app .models > :nth-child(3),
+.app .sets > :nth-child(3),
+.app .sets .chapter-row:nth-child(3),
+.app .list > :nth-child(3),
+.app .slots > :nth-child(3),
+.app .chapters > :nth-child(3),
+.app .rows > :nth-child(3),
+.app .cards > :nth-child(3) { animation-delay: 64ms; }
+.app .sources > :nth-child(4),
+.app .models > :nth-child(4),
+.app .sets > :nth-child(4),
+.app .sets .chapter-row:nth-child(4),
+.app .list > :nth-child(4),
+.app .slots > :nth-child(4),
+.app .chapters > :nth-child(4),
+.app .rows > :nth-child(4),
+.app .cards > :nth-child(4) { animation-delay: 96ms; }
+@keyframes aisys-amber-list-enter {
+    from { transform: translateY(4px); }
+    to { transform: translateY(0); }
+}
+
+/* Chat maps .msg.ai/.msg.user to the two asymmetric book-page bubbles. AUI's
+   Java writer still owns each message's definite wrap width. */
+.app.chat-page .body { gap: 1.4rem; }
+.app .main { gap: 1rem; }
+.app .portrait {
+    flex: 0 0 30%;
+    border: 1px solid var(--line);
+    border-radius: 1.3rem;
+    background: var(--glass);
+    box-shadow: var(--aisys-shadow-paper);
+}
+.app .portrait-page { border-color: var(--line); border-radius: 0.75rem; background: var(--silver); }
+.app .portrait-ribbon { background: var(--oxblood); }
+.app .portrait-head { background: rgba(111, 143, 191, 0.34); }
+.app .portrait-shoulders { background: rgba(111, 143, 191, 0.26); }
+.app .portrait-empty { color: var(--ink-soft); }
+.app .portrait-footer {
+    position: absolute;
+    z-index: 3;
+    left: 0.6rem;
+    right: 0.6rem;
+    bottom: 0.4rem;
+    box-sizing: border-box;
+    padding: 0.35rem 0.7rem;
+    border-top: 1px solid var(--line);
+    border-radius: 0.35rem;
+    background: var(--glass);
+    color: var(--ink);
+    font-size: 0.9rem;
+    text-align: center;
+}
+.app .portrait-footer:empty { display: none; }
+.app .msg {
+    max-width: 46rem;
+    padding: 0.9rem 1.2rem 0.95rem;
+    border: 1px solid var(--line);
+    border-radius: 0.35rem 1.2rem 1.2rem 1.2rem;
+    background: var(--paper);
+    color: var(--ink);
+    font-size: 1.05rem;
+    line-height: 1.85;
+    letter-spacing: 0.02em;
+    box-shadow: var(--aisys-shadow-sm);
+    animation: none;
+}
+.app .msg.ai { align-self: flex-start; border-left: 2px solid var(--amber); border-radius: 0.35rem 1.2rem 1.2rem 1.2rem; }
+.app .msg.user {
+    align-self: flex-end;
+    max-width: 34rem;
+    border-color: transparent;
+    border-radius: 1.2rem 0.35rem 1.2rem 1.2rem;
+    background: var(--sky);
+    color: var(--ink);
+    box-shadow: none;
+}
+.app .msg.error { border-left: 2px solid var(--oxblood); background: var(--aisys-bubble-error); color: var(--error); }
+.app .msg.card { border-left: 2px solid var(--amber); background: var(--paper); }
+.app .msg.card:hover { background: var(--amber-soft); }
+.app .msg.card:hover .card-go { color: var(--amber); }
+.app .msg.tool,
+.app .msg.thinking {
+    align-self: flex-start;
+    width: 46rem;
+    max-width: 46rem;
+    padding: 0.6rem 1rem;
+    border: 0;
+    border-radius: 0.9rem;
+    background: var(--silver-2);
+    color: var(--ink-soft);
+    font-size: 0.9rem;
+    line-height: 1.65;
+    letter-spacing: 0;
+    box-shadow: none;
+}
+.app .msg.tool.expandable,
+.app .msg.tool.tool-group { width: 46rem; max-width: 46rem; padding: 0; }
+.app .msg.tool.running .tool-star { animation: aisys-amber-pulse 1.1s ease-in-out infinite; }
+.app .tool-group-head,
+.app .tool-group-body,
+.app .tool-group-item,
+.app .tool-head,
+.app .tool-body { background: transparent; }
+.app .tool-group-label,
+.app .tool-head .tool-label { color: var(--ink); }
+.app .tool-body { color: var(--ink-soft); }
+.app .tool-hint,
+.app .tool-duration { color: var(--ink-soft); }
+.app .tool-star { color: var(--amber); }
+.app .tool-failed .tool-star.tool-failure-mark,
+.app .tool-failed .tool-head .tool-failure-label,
+.app .tool-group-head .tool-failure-count { color: var(--error); }
+.app .tool-failure-mark { display: inline-block; transform: rotate(45deg); }
+.app .composer {
+    gap: 0.35rem;
+    padding: 0.45rem 0.6rem;
+    border: 1px solid var(--line);
+    border-radius: 1.3rem;
+    background: var(--glass);
+    box-shadow: none;
+}
+.app .composer:focus-within { border-color: var(--sky-ink); box-shadow: var(--aisys-shadow-glow); }
+.app textarea.input {
+    min-height: 1.6rem;
+    padding: 0.2rem 0.35rem;
+    border: 0;
+    border-radius: 0.75rem;
+    background: transparent;
+    color: var(--ink);
+    font-size: 1rem;
+    line-height: 1.5;
+}
+.app .send {
+    border-radius: 50%;
+    background: var(--amber);
+    color: var(--ink);
+    box-shadow: none;
+    transition: transform 110ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.app .send:hover { background: #E0AF50; transform: translateY(-1px); }
+.app .send:active { background: #C8912E; transform: translateY(0); }
+.app .send.stopping { background: var(--silver); color: var(--ink-soft); }
+.app .send.stopping:hover { background: #D9D8E2; }
+.app .sky-modes { border-color: var(--line); border-radius: 1rem; background: var(--silver); }
+.app .sky-label { color: var(--ink-soft); }
+.app .sky-mode { border-radius: 0.75rem; color: var(--ink-soft); transition: transform var(--dur-hover) var(--ease-gentle); }
+.app .sky-mode:hover { background: var(--silver-2); color: var(--ink); }
+.app .sky-mode.active { border-color: transparent; background: var(--paper); color: var(--ink); }
+.app .web-chat-toggle {
+    border-color: var(--line);
+    border-radius: 0.75rem;
+    background: var(--silver);
+    color: var(--ink-soft);
+}
+.app .web-chat-toggle:hover { border-color: var(--amber); background: var(--silver); color: var(--ink); }
+/* A real flex spacer remains even while the status is empty. */
+.app .bar-spacer { flex: 1 1 0; min-width: 0; }
+.app.chat-page .status { flex: 0 1 auto; }
+.app .theme-toggle {
+    flex: 0 0 auto; width: 20px; height: 20px; padding: 0;
+    display: flex; align-items: center; justify-content: center;
+    border: 1px solid var(--line); border-radius: 0.75rem;
+    background: var(--silver); color: var(--ink); font-size: 0.85rem;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.app .theme-icon { flex: 0 0 auto; width: 12px; height: 12px; pointer-events: none; }
+.app .theme-toggle:hover { border-color: var(--amber); background: var(--silver-2); }
+.app .theme-toggle:focus { outline: 1px solid var(--sky-ink); }
+
+/* Reduced motion can be requested without adding or faking a preference toggle. */
+html.motion-reduced *,
+html.motion-reduced *::before,
+html.motion-reduced *::after {
+    animation: none !important;
+    transition: none !important;
+}
+
+@media (max-width: 720px) {
+    .app { padding: 0.6rem; gap: 0.55rem; }
+    .app .bar { padding: 0.45rem 0.6rem; gap: 0.65rem; }
+    .app .status { flex: 1 1 auto; }
+}
+@media (max-width: 480px) {
+    .app { padding: 0.45rem; gap: 0.45rem; }
+    .app.chat-page .bar { padding: 0.45rem; gap: 0.35rem; }
+    .app .sky-mode { width: 29px; padding: 0 2px; }
+    .app .theme-toggle { padding: 0; }
+    .app .web-chat-toggle { padding: 0 3px; }
+    .app .bar { gap: 0.4rem; }
+    .app .portrait { flex-basis: 30%; }
+    .app .msg { max-width: 90%; padding: 0.65rem 0.85rem; }
+    .app .msg.tool,
+    .app .msg.thinking,
+    .app .msg.tool.expandable,
+    .app .msg.tool.tool-group { width: 100%; max-width: 100%; }
+    .app .composer { padding: 0.4rem 0.5rem; }
+}
+
+/* The chat sky is painted by Java before the document. Keep the native
+   controls right-aligned without reserving a diagnostic row. */
+.app.chat-page .status { padding: 0.2rem 0.45rem; }
+.app.chat-page .bar { gap: 0.5rem; }
+.app textarea.input::placeholder, .app input.input::placeholder { color: var(--ink-soft); }
+.app .send { color: #2F2B33; }
+.app .portrait-ribbon { pointer-events: none; }
+
+/* Native SVG chevrons are rotated by the same local frame clock as their body. */
+.app .disclosure-chevron { display: block; flex: 0 0 auto; width: 10px; height: 10px; min-width: 10px; color: var(--ink-soft); transform-origin: center; pointer-events: none; }
+.app .disclosure-clip { width: 100%; min-width: 0; min-height: 0; padding: 0; margin: 0; box-sizing: border-box; overflow: hidden; background: transparent; }
+.app .tool-head:hover .disclosure-chevron,
+.app .tool-group-head:hover .disclosure-chevron { color: var(--ink); }

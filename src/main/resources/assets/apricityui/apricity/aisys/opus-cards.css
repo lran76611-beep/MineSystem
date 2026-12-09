@@ -1,0 +1,99 @@
+/* Scoped Opus card-detail controls; shared UI and theme sheets remain untouched. */
+.opus-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 6px 0 8px;
+}
+
+.opus-card-action {
+    min-width: 0;
+    padding: 4px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--aisys-radius-md);
+    background-color: var(--silver);
+    color: var(--ink);
+    white-space: normal;
+    cursor: pointer;
+    transition: transform var(--dur-hover, 180ms) var(--ease-gentle, cubic-bezier(0.22, 1, 0.36, 1)),
+                background-color var(--dur-hover, 180ms) var(--ease-gentle, cubic-bezier(0.22, 1, 0.36, 1)),
+                color var(--dur-hover, 180ms) var(--ease-gentle, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.opus-card-action.share-action {
+    box-sizing: border-box;
+    width: 156px;
+    min-width: 156px;
+    text-align: center;
+}
+
+.opus-card-action.share-success {
+    border-color: #68c987;
+    color: #68c987;
+}
+
+.opus-card-action.primary {
+    border-color: var(--amber);
+    background: var(--amber);
+    color: var(--aisys-ink-on-accent);
+}
+.opus-card-action:hover {
+    background-color: var(--amber-soft);
+    transform: translateY(-1px);
+}
+.opus-card-action:active {
+    transform: scale(0.985);
+    transition-duration: var(--dur-press, 160ms);
+}
+.opus-card-action.danger {
+    color: var(--error);
+}
+.opus-card-action.danger:hover {
+    background-color: var(--aisys-bubble-error);
+}
+
+.opus-card-action-status {
+    margin-top: 5px;
+    color: var(--aisys-error, #b5424f);
+    font-size: var(--aisys-font-sm);
+    white-space: normal;
+}
+
+@keyframes aisys-rise {
+    from { transform: translateY(6px); }
+    to   { transform: translateY(0); }
+}
+
+.detail .detail-reveal {
+    transform: translateY(6px);
+    animation: aisys-rise var(--dur-glide, 240ms) var(--ease-gentle, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+.detail .detail-reveal:nth-child(2) { animation-delay: 35ms; }
+.detail .detail-reveal:nth-child(3) { animation-delay: 70ms; }
+.detail .detail-reveal:nth-child(n+4) { animation-delay: 105ms; }
+html.motion-reduced .detail .detail-reveal,
+html.motion-reduced .opus-card-action {
+    animation: none;
+    transition: none;
+}
+
+.selected-chip .selected-remove:hover { color: var(--error, #b5424f); }
+
+.opus-card-steps,
+.opus-card-list {
+    margin: 2px 0 0 0;
+    padding-left: 18px;
+}
+
+.opus-card-steps {
+    list-style: decimal;
+}
+
+.opus-card-list {
+    list-style: disc;
+}
+
+.confirm-delete {
+    border-color: var(--aisys-error, #b5424f);
+    color: var(--aisys-error, #b5424f);
+}

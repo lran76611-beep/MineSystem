@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html class="theme-dark">
+<head>
+    <meta charset="utf-8">
+    <meta name="aui-viewport" content="mode=gui,zoom=1,min-zoom=0.25,max-zoom=4,user-scalable=false">
+    <meta name="aui-mouse-events" content="intercept">
+    <title>MineSystem — Guide</title>
+    <link rel="stylesheet" href="/aisys/ui.css">
+    <link rel="stylesheet" href="/aisys/amber.css">
+    <link rel="stylesheet" href="/aisys/opus-guide.css">
+</head>
+<body>
+<div class="app guide-app">
+    <header class="head bar guide-top">
+        <div class="guide-title-wrap">
+            <span class="guide-title" id="guideTitle">使用指南</span>
+            <span class="guide-sub" id="guideSubtitle">核心操作与常用配置速查</span>
+        </div>
+        <nav class="guide-tabs" role="tablist">
+            <button class="guide-tab" id="guideTabBasics" type="button" role="tab">对话与悬浮窗</button>
+            <button class="guide-tab" id="guideTabProgress" type="button" role="tab">路线与任务</button>
+            <button class="guide-tab" id="guideTabBond" type="button" role="tab">好感与商店</button>
+            <button class="guide-tab" id="guideTabVoice" type="button" role="tab">语音速配</button>
+            <button class="guide-tab" id="guideTabDsh" type="button" role="tab">DSH 联动</button>
+        </nav>
+        <span class="bar-spacer"></span>
+        <button class="btn theme-toggle" id="themeToggle" type="button" aria-label="Toggle theme"><svg class="theme-icon theme-day" viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true" style="display:none"><circle cx="8" cy="8" r="4.75"></circle></svg><svg class="theme-icon theme-night" viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M 13.2 10.4 C 10.2 11.1 7.2 8.8 7.2 5.6 C 7.2 4.4 7.6 3.3 8.3 2.4 C 4.9 2.3 2.3 5.0 2.3 8.2 C 2.3 11.4 4.9 14.0 8.1 14.0 C 10.4 14.0 12.3 12.6 13.2 10.4 Z"></path></svg></button>
+        <button class="btn close" id="close" type="button" aria-label="Close">×</button>
+    </header>
+
+    <main class="panel glass guide-body">
+        <div class="guide-cards" id="guideCards"></div>
+    </main>
+
+    <footer class="guide-foot">
+        <span class="guide-foot-note" id="guideFootNote">随时可按住轮盘键再次打开本指南。</span>
+        <button class="btn" id="guideCopyDsh" type="button">复制 DSH 口令</button>
+        <button class="btn" id="guideOpenChat" type="button">打开对话</button>
+        <button class="btn primary" id="guideOpenSettings" type="button">打开设置</button>
+    </footer>
+</div>
+</body>
+</html>

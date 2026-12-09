@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html class="theme-dark">
+<head>
+    <meta charset="utf-8">
+    <meta name="aui-viewport" content="mode=gui,zoom=1,min-zoom=0.25,max-zoom=4,user-scalable=false">
+    <meta name="aui-mouse-events" content="intercept">
+    <title>MineSystem — First link</title>
+    <link rel="stylesheet" href="/aisys/amber.css">
+    <link rel="stylesheet" href="/aisys/opus-firstlink.css">
+</head>
+<body class="opus-firstlink">
+<!-- docs/HANDOFF_FIRST_LINK.md, docs/DESIGN_FIRST_ACTIVATION.html. The system terminal's first-link page:
+     a boot sequence, then four steps (persona, model, save, confirm). AisysFirstLinkScreen fills every list,
+     drives the boot and the link animation from its tick, and writes all state inline: this engine does not
+     recompute a rule when a class changes, so no state lives in a class here. -->
+<div class="app fl-app" id="flApp">
+    <div class="fl-frame" id="wiz" style="display:none">
+        <div class="fl-head">
+            <span class="fl-brand" id="brand"></span>
+            <span class="fl-spacer"></span>
+            <div class="fl-steps" id="steps"></div>
+            <button class="btn close" id="close" type="button" aria-label="Close">×</button>
+        </div>
+        <div class="fl-body">
+            <div class="fl-pane" id="pane0" style="display:none">
+                <div class="fl-title" id="title0"></div>
+                <div class="fl-sub" id="sub0"></div>
+                <div class="fl-cards" id="cards"></div>
+            </div>
+            <div class="fl-pane" id="pane1" style="display:none">
+                <div class="fl-title" id="title1"></div>
+                <div class="fl-sub" id="sub1"></div>
+                <div class="fl-existing" id="existingPane" style="display:none">
+                    <div class="fl-label" id="existingLabel"></div>
+                    <div class="fl-source-list" id="existingSources"></div>
+                    <div class="fl-existing-actions">
+                        <button class="btn fl-add-source" id="addNewSource" type="button"></button>
+                        <span class="fl-dot" id="existingDot"></span>
+                        <span class="fl-status" id="existingStatus"></span>
+                    </div>
+                </div>
+                <div class="fl-new-source" id="newSourcePane" style="display:none">
+                    <div class="fl-mode-bar" id="backToExistingBar" style="display:none">
+                        <button class="btn" id="useExistingSource" type="button"></button>
+                        <span class="fl-mode-hint" id="backToExistingHint"></span>
+                    </div>
+                    <div class="fl-cols">
+                        <div class="fl-col fl-left">
+                            <div class="fl-label" id="providerLabel"></div>
+                            <div class="fl-chips" id="providers"></div>
+                            <div class="fl-label" id="keyLabel"></div>
+                            <div class="fl-field-row" id="keyRow">
+                                <!-- Native password masking: AUI 1.2.7 renders type="password" as '*' while keeping the real value
+                                     in the control, so pasting or focusing never leaks plaintext on stream. -->
+                                <input class="aisys-field fl-input" id="keyInput" type="password" autocomplete="off" maxlength="2048">
+                                <button class="btn fl-eye" id="toggleKey" type="button"></button>
+                                <button class="btn fl-paste" id="pasteKey" type="button"></button>
+                            </div>
+                            <div class="fl-custom" id="custom" style="display:none">
+                                <div class="fl-label" id="customProtocolLabel"></div>
+                                <div class="fl-chips" id="customProtocols"></div>
+                                <div class="fl-label" id="baseUrlLabel"></div>
+                                <input class="aisys-field fl-input fl-wide" id="baseUrl" type="text" autocomplete="off">
+                                <div class="fl-sub fl-url-preview" id="urlPreview"></div>
+                            </div>
+                            <div class="fl-test-row">
+                                <button class="btn" id="fetchModels" type="button"></button>
+                                <span class="fl-dot" id="fetchDot"></span>
+                                <span class="fl-status" id="fetchStatus"></span>
+                            </div>
+                            <div class="fl-model-block" id="modelBlock" style="display:none">
+                                <div class="fl-model-head">
+                                    <span class="fl-label fl-inline" id="modelListLabel"></span>
+                                    <span class="fl-spacer"></span>
+                                    <span class="fl-toggle" id="showAll"></span>
+                                </div>
+                                <div class="fl-models" id="models"></div>
+                            </div>
+                            <div class="fl-custom" id="manualRow" style="display:none">
+                                <div class="fl-label" id="manualLabel"></div>
+                                <input class="aisys-field fl-input fl-wide" id="modelId" type="text" autocomplete="off">
+                            </div>
+                            <div class="fl-test-row">
+                                <button class="btn primary" id="test" type="button"></button>
+                                <span class="fl-dot" id="statusDot"></span>
+                                <span class="fl-status" id="status"></span>
+                            </div>
+                        </div>
+                        <div class="fl-col fl-guide">
+                            <div class="fl-guide-title" id="guideTitle"></div>
+                            <div class="fl-guide-steps" id="guideSteps"></div>
+                            <button class="btn fl-play" id="playGuide" type="button"></button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="fl-pane fl-pane-scroll" id="pane2" style="display:none">
+                <div class="fl-title" id="title2"></div>
+                <div class="fl-sub" id="sub2"></div>
+                <div class="fl-label" id="slotLabel"></div>
+                <input class="aisys-field fl-input fl-name" id="slotName" type="text" autocomplete="off">
+                <div class="fl-label" id="autoPlanLabel"></div>
+                <div class="fl-plan-cards" id="autoPlanChips"></div>
+                <div class="fl-sub fl-plan-hint" id="autoPlanHint"></div>
+                <div class="fl-facts" id="facts2"></div>
+            </div>
+            <div class="fl-pane" id="pane3" style="display:none">
+                <div class="fl-title" id="title3"></div>
+                <div class="fl-sub" id="sub3"></div>
+                <div class="fl-confirm">
+                    <div class="fl-confirm-art" id="confirmArt"></div>
+                    <div class="fl-confirm-text">
+                        <div class="fl-facts" id="facts3"></div>
+                        <div class="fl-warn" id="warn"></div>
+                        <div class="fl-error" id="activateError" style="display:none"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="fl-linking" id="linking" style="display:none">
+                <div class="fl-ring"></div>
+                <div class="fl-link-title" id="linkTitle"></div>
+                <div class="fl-link-sub" id="linkSub"></div>
+            </div>
+        </div>
+        <div class="fl-foot">
+            <span class="fl-note" id="footNote"></span>
+            <button class="btn" id="back" type="button"></button>
+            <button class="btn primary" id="next" type="button"></button>
+        </div>
+    </div>
+    <div class="fl-boot" id="boot" style="display:none">
+        <div class="fl-lines" id="bootLines"></div>
+        <div class="fl-meter"><div class="fl-meter-fill" id="bootMeter"></div></div>
+        <div class="fl-logo-host" id="logoHost"></div>
+        <div class="fl-skip" id="bootSkip"></div>
+        <div class="fl-flash-host" id="flashHost"></div>
+    </div>
+</div>
+</body>
+</html>

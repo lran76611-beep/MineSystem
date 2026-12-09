@@ -1,0 +1,196 @@
+/* Impression & story: the native AUI build of the Opus 5.5 reference
+   (refs/opus-5.5-amber/impression-story.html). Sizes are the reference's rem values on the native
+   9px root, so the page keeps the reference's proportions at the fixed page scale.
+
+   Engine notes that shape this sheet:
+   - AUI wraps text only against an explicit width, so every multi-line text block has one.
+   - A class change is not recomputed, so the selected tab is painted inline by AisysAffinityUi and
+     the selected chapter / open / met looks are classes given at creation (rows are rebuilt).
+   - There is no clip-path or SVG here: the four-point stars, the radar and its grid are drawn on
+     canvases by Java; labels around the radar are positioned DOM text. */
+
+.relationship-app { display: flex; flex-direction: column; gap: 1.1rem; min-height: 0; }
+
+/* ---- top bar: identity, segmented tabs, theme and close ---------------------------------------- */
+.rel-top { flex: 0 0 auto; display: flex; flex-direction: row; align-items: center; gap: 1.2rem; padding: 0.55rem 0.9rem 0.55rem 0.7rem; }
+.rel-top .who { flex: 0 0 auto; display: flex; flex-direction: row; align-items: center; gap: 0.65rem; padding-right: 0.4rem; }
+.rel-top .avatar {
+    flex: 0 0 auto; width: 24px; height: 24px; box-sizing: border-box;
+    display: flex; align-items: flex-start; justify-content: flex-start; overflow: hidden;
+    border: 1px solid var(--amber); border-radius: 12px; background: var(--silver);
+}
+.rel-top .avatar texture { display: block; flex: 0 0 auto; }
+.rel-top .who-copy { flex: 0 0 auto; display: flex; flex-direction: column; min-width: 0; }
+.rel-top .who-name { display: block; color: var(--ink); font-size: 1.05rem; font-weight: bold; letter-spacing: 0.12em; }
+.rel-top .who-slot { display: block; color: var(--ink-soft); font-size: 0.75rem; }
+.rel-tabs { flex: 0 0 auto; display: flex; flex-direction: row; gap: 0.2rem; padding: 0.22rem; border-radius: 1.2rem; background: var(--silver); }
+.rel-tab {
+    flex: 0 0 auto; padding: 0.38rem 1.1rem; border: 0; border-radius: 1rem;
+    background: transparent; color: var(--ink-soft); font-family: inherit; font-size: 0.92rem; cursor: pointer;
+}
+.rel-tab:hover { color: var(--ink); }
+.rel-top .spacer { flex: 1 1 auto; min-width: 0; }
+.rel-top .status { flex: 0 1 auto; min-width: 0; color: var(--ink-soft); font-size: 0.8rem; }
+.rel-top .theme-toggle,
+.rel-top .close { width: 2.3rem; height: 2.3rem; min-height: 0; padding: 0; border-radius: 1.15rem; color: var(--ink-soft); }
+.theme-day { display: none; }
+.rel-top .theme-toggle { display: flex; align-items: center; justify-content: center; }
+.rel-top .theme-icon { flex: 0 0 auto; width: 13px; height: 13px; pointer-events: none; }
+
+/* ---- the two views ---------------------------------------------------------------------------------- */
+.rel-view { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: row; gap: 1.4rem; }
+.rel-view[hidden] { display: none; }
+.app .panel.glass { background: var(--glass); }
+
+/* ---- impression: voice, five-axis chart -------------------------------------------------------------- */
+.chart-wrap { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 1rem; padding: 1.3rem; }
+.rel-voice {
+    flex: 0 0 auto; display: flex; flex-direction: column;
+    padding: 0.8rem 1.15rem; border: 1px solid var(--line); border-left: 0.22rem solid var(--amber);
+    border-radius: 0.35rem 1.1rem 1.1rem 1.1rem; background: var(--paper); box-shadow: var(--aisys-shadow-paper);
+}
+.rel-voice .voice-label { display: block; margin-bottom: 0.1rem; color: var(--ink-soft); font-size: 0.75rem; }
+.rel-voice .voice-text { display: block; width: 100%; color: var(--ink); line-height: 1.8; }
+.chart { flex: 1 1 0; min-height: 0; display: flex; align-items: center; justify-content: center; }
+/* Java sizes the stage to a square that fits the chart box (AisysAffinityUi.fitChart). */
+.chart-stage { position: relative; flex: 0 0 auto; width: 26rem; height: 26rem; }
+.chart-canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.chart-labels { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+.chart-label { position: absolute; width: 8rem; margin-left: -4rem; display: flex; flex-direction: column; align-items: center; }
+.chart-label b { display: block; width: 100%; color: var(--ink); font-size: 1.15rem; font-weight: bold; text-align: center; }
+.chart-label small { display: block; width: 100%; color: var(--ink-soft); font-size: 0.9rem; text-align: center; }
+.chart-zero { position: absolute; color: var(--sky-ink); font-size: 0.75rem; }
+.chart-note { flex: 0 0 auto; width: 100%; color: var(--ink-soft); font-size: 0.78rem; text-align: center; }
+
+/* ---- impression: the five dimensions --------------------------------------------------------------- */
+.dims { flex: 1 1 0; min-width: 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 0.2rem; padding: 1.6rem 1.8rem; }
+.dims-title { flex: 0 0 auto; margin: 0 0 0.8rem; color: var(--ink); font-size: 1.15rem; font-weight: bold; }
+.rows { flex: 0 0 auto; display: flex; flex-direction: column; }
+.dimension { flex: 0 0 auto; display: flex; flex-direction: column; padding: 0.75rem 0; border-bottom: 1px solid var(--line); }
+.dimension.last { border-bottom: 0; }
+.dim-line { display: flex; flex-direction: row; align-items: center; gap: 1rem; }
+.dim-name { flex: 0 0 3.4rem; width: 3.4rem; color: var(--ink); font-size: 1.02rem; font-weight: bold; }
+/* A one-way scale from 0, with faint ticks at the tier edges (10 / 30 / 55 / 80; 30 is where
+   "一般" begins). A thin line and a star, deliberately not a draggable slider. */
+.scale { position: relative; flex: 1 1 auto; min-width: 0; height: 1rem; }
+.scale-line { position: absolute; left: 0; top: 0.45rem; width: 100%; height: 1px; background: var(--line); }
+.scale-tick { position: absolute; top: 0.25rem; width: 1px; height: 0.45rem; background: var(--line); }
+.scale-tick.mid { top: 0.15rem; height: 0.7rem; background: var(--ink-later); }
+.scale-run { position: absolute; top: 0.35rem; height: 3px; border-radius: 2px; background: var(--sky-ink); }
+.scale-pt { position: absolute; top: 0.075rem; width: 0.85rem; height: 0.85rem; margin-left: -0.425rem; }
+.dim-level { flex: 0 0 7rem; width: 7rem; display: flex; flex-direction: row; justify-content: flex-end; align-items: center; gap: 0.3rem; color: var(--ink); font-size: 0.92rem; }
+.dim-level small { color: var(--ink-soft); font-size: 0.75rem; }
+.dim-desc { display: block; width: calc(100% - 4.4rem); margin: 0.25rem 0 0 4.4rem; color: var(--ink-soft); font-size: 0.8rem; }
+
+.changes { flex: 0 0 auto; display: flex; flex-direction: column; margin-top: 1.2rem; }
+.sec-head { flex: 0 0 auto; display: flex; flex-direction: row; align-items: center; gap: 0.5rem; margin: 0 0 0.6rem; color: var(--ink); font-size: 0.95rem; font-weight: bold; }
+.sec-mark { flex: 0 0 auto; width: 0.65rem; height: 0.65rem; }
+.history { display: flex; flex-direction: column; }
+.history-entry { flex: 0 0 auto; display: flex; flex-direction: row; align-items: flex-start; gap: 0.8rem; padding: 0.35rem 0; font-size: 0.86rem; line-height: 1.6; }
+.chg-d { flex: 0 0 5rem; width: 5rem; color: var(--sky-ink); }
+.chg-d.down { color: var(--error); }
+.chg-r { flex: 1 1 auto; min-width: 0; width: calc(100% - 13rem); color: var(--ink); }
+.chg-t { flex: 0 0 auto; color: var(--ink-soft); font-size: 0.78rem; white-space: nowrap; }
+.history .empty { color: var(--ink-soft); font-size: 0.86rem; }
+.next { flex: 0 0 auto; display: flex; flex-direction: column; margin-top: 1.2rem; padding: 0.9rem 1.1rem; border-radius: 1rem; background: var(--silver-2); }
+.next .sec-head { margin-bottom: 0.3rem; }
+.next-text { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; color: var(--ink); font-size: 0.88rem; line-height: 1.8; }
+.next-link { flex: 0 0 auto; padding: 0; border: 0; background: transparent; color: var(--sky-ink); font-family: inherit; font-size: 0.88rem; cursor: pointer; }
+.next-link:hover { color: var(--ink); }
+.grow { flex: 1 1 auto; min-height: 0; }
+.foot-note { flex: 0 0 auto; width: 100%; padding-top: 1.2rem; color: var(--ink-soft); font-size: 0.78rem; }
+
+/* ---- story: table of contents ------------------------------------------------------------------- */
+.toc { flex: 0 0 27%; width: 27%; min-width: 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; padding: 1.2rem 1rem; }
+.toc-head { flex: 0 0 auto; display: flex; flex-direction: row; align-items: center; justify-content: space-between; margin: 0 0.4rem 0.8rem; color: var(--ink); font-size: 0.95rem; font-weight: bold; }
+.toc-count { color: var(--ink-soft); font-size: 0.8rem; font-weight: normal; }
+.chapters { flex: 0 0 auto; display: flex; flex-direction: column; }
+.ch-item { position: relative; flex: 0 0 auto; }
+/* The thread between markers: from under this marker to the next one. */
+.ch-thread { position: absolute; left: 1.12rem; top: 1.5rem; width: 1.5px; height: calc(100% - 0.9rem); background: var(--line); }
+.ch-thread.open { background: var(--pulse-rest); }
+.ch-btn {
+    position: relative; display: flex; flex-direction: row; align-items: flex-start; gap: 0.75rem;
+    width: 100%; box-sizing: border-box; padding: 0.65rem 0.7rem 0.65rem 0.6rem;
+    border: 0; border-radius: 0.9rem; background: transparent; font-family: inherit; text-align: left; cursor: pointer;
+}
+.ch-btn:hover { background: var(--silver-2); }
+.ch-btn.on { background: var(--paper); box-shadow: var(--aisys-shadow-paper); }
+.ch-mk { flex: 0 0 auto; width: 1.15rem; height: 1.15rem; margin-top: 0.15rem; }
+.ch-copy { flex: 1 1 auto; min-width: 0; width: calc(100% - 1.9rem); display: flex; flex-direction: column; }
+.ch-t { display: block; width: 100%; color: var(--ink); font-size: 1rem; }
+.ch-t.dim { color: var(--ink-soft); }
+.ch-s { display: block; width: 100%; margin-top: 0.1rem; color: var(--ink-soft); font-size: 0.75rem; }
+.ch-s.upcoming { color: var(--sky-ink); }
+
+/* ---- story: the reading page -------------------------------------------------------------------- */
+.reader-panel { flex: 1 1 auto; min-width: 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: center; padding: 2.4rem 3rem 3rem; }
+.page { flex: 0 0 auto; width: 100%; max-width: 38rem; display: flex; flex-direction: column; }
+.kicker { color: var(--ink-soft); font-size: 0.8rem; letter-spacing: 0.2em; }
+.reader-title {
+    width: 100%; margin: 0.4rem 0 0.3rem; color: var(--ink);
+    font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif;
+    font-size: 2rem; font-weight: bold; letter-spacing: 0.08em;
+}
+.reader-meta { color: var(--ink-soft); font-size: 0.8rem; }
+.orn { display: flex; flex-direction: row; align-items: center; gap: 0.7rem; margin: 1.4rem 0 1.6rem; }
+.orn-line { flex: 1 1 auto; height: 1px; background: var(--line); }
+.orn-mark { flex: 0 0 auto; width: 0.8rem; height: 0.8rem; display: flex; }
+.orn-mark canvas { width: 0.8rem; height: 0.8rem; }
+.reader-text {
+    width: 100%; color: var(--ink); white-space: pre-wrap;
+    font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif;
+    font-size: 1.12rem; line-height: 2.05; letter-spacing: 0.03em;
+}
+.locked-box { display: flex; flex-direction: column; margin-top: 1.4rem; padding: 1.2rem 1.4rem; border: 1px dashed var(--line); border-radius: 1rem; }
+.locked-hint { width: 100%; margin-bottom: 0.9rem; color: var(--ink-soft); font-size: 0.9rem; }
+.conds { display: flex; flex-direction: column; }
+.cond { display: flex; flex-direction: row; align-items: center; gap: 0.8rem; padding: 0.35rem 0; font-size: 0.9rem; }
+.cond-dim { flex: 0 0 3rem; width: 3rem; color: var(--ink); }
+.cond-bar { position: relative; flex: 1 1 auto; min-width: 0; height: 0.35rem; overflow: hidden; border-radius: 1rem; background: var(--line); }
+.cond-fill { position: absolute; left: 0; top: 0; height: 100%; border-radius: 1rem; background: var(--sky-ink); }
+.cond-fill.met { background: var(--amber); }
+.cond-n { flex: 0 0 6.5rem; width: 6.5rem; color: var(--ink-soft); font-size: 0.8rem; text-align: right; }
+.cond-n.met { color: var(--ink); }
+.read-row { display: flex; flex-direction: row; justify-content: flex-end; margin-top: 1.6rem; }
+.reader-note { flex: 0 0 auto; width: 100%; max-width: 38rem; margin-top: 2.4rem; color: var(--ink-soft); font-size: 0.78rem; text-align: center; }
+
+/* Kept for the shared paper-row contract: a .chapter row in #chapters is a paper surface. */
+.chapter { display: flex; flex-direction: row; align-items: center; gap: 6px; flex: 0 0 auto; padding: 6px; background: var(--paper); }
+
+/* Tier-2 tactile motion: transform-only transitions (AUI 1.2.7 Zero-FBO). */
+.rel-tab, .next-link, #markRead, #themeToggle, #close {
+    transition: transform var(--dur-hover) var(--ease-gentle);
+}
+.rel-tab:hover, .next-link:hover, #markRead:hover {
+    transform: translateY(-1px);
+}
+.rel-tab:active, .next-link:active, #markRead:active, #themeToggle:active, #close:active {
+    transform: scale(0.985);
+    transition-duration: var(--dur-press);
+}
+#markRead[disabled], #markRead[disabled]:hover, #markRead[disabled]:active,
+#markRead:disabled, #markRead:disabled:hover, #markRead:disabled:active {
+    transform: none;
+}
+.ch-btn {
+    transition: transform var(--dur-hover) var(--ease-gentle);
+}
+.ch-btn:hover { transform: translateX(2px); }
+.ch-btn:active {
+    transform: scale(0.985);
+    transition-duration: var(--dur-press);
+}
+.dimension {
+    transition: transform var(--dur-hover) var(--ease-gentle);
+}
+.dimension:hover { transform: translateY(-1px); }
+
+@media (max-width: 720px) {
+    .rel-top { gap: 0.6rem; }
+    .rel-top .who-slot { display: none; }
+    .rel-view { flex-direction: column; gap: 0.8rem; overflow-y: auto; }
+    .chart-wrap, .dims { flex: 0 0 auto; }
+    .toc { flex: 0 0 auto; width: 100%; max-height: 40%; }
+    .reader-panel { padding: 1.4rem 1.6rem 1.8rem; }
+}

@@ -1,0 +1,8 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.minesystem.mixin.tooltip",
+  "compatibilityLevel": "JAVA_17",
+  "client": ["TooltipScreenMixin", "TooltipInputMixin"],
+  "injectors": {"defaultRequire": 1}
+}

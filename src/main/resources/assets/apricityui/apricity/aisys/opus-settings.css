@@ -1,0 +1,968 @@
+/* Settings-only Amber book styling; geometry stays on the AUI-supported flex layout. */
+.settings-page .app .bar {
+    border-left: 2px solid var(--amber);
+    background: var(--glass);
+}
+.settings-page .app .bar .btn {
+    border: 1px solid var(--line);
+    border-radius: 1.2rem;
+    background: var(--silver);
+    color: var(--ink);
+    padding: 0.38rem 0.8rem;
+}
+.settings-page .app .bar .btn:hover { border-color: var(--sky-ink); }
+.settings-page .app .bar .btn[aria-pressed="true"] {
+    background: var(--amber-soft);
+    border-color: var(--amber);
+}
+.settings-page .app .status[data-state="dirty"] { background: var(--sky); }
+.settings-page .app .status[data-state="saving"] { background: var(--amber-soft); }
+.settings-page .body { gap: 1.1rem; }
+.settings-page .side {
+    padding: 0.9rem;
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+    background: var(--glass);
+    box-shadow: var(--aisys-shadow-paper);
+}
+.settings-page .side-head { font-size: 0.9rem; font-weight: 600; }
+.settings-page .source {
+    padding: 0.65rem 0.75rem;
+    border: 1px solid transparent;
+    border-left: 0.22rem solid var(--line);
+    border-radius: 0.35rem 0.85rem 0.85rem 0.35rem;
+    background: transparent;
+    box-shadow: none;
+}
+.settings-page .source.active {
+    border: 1px solid var(--line);
+    border-left: 0.22rem solid var(--amber);
+    background: var(--paper);
+    box-shadow: var(--aisys-shadow-sm);
+}
+.settings-page .source.off { background-color: var(--paper-locked); color: var(--ink-disabled); border-color: var(--line-dim); }
+.settings-page .source.selected { border-top: 1px solid var(--sky-ink); border-bottom: 1px solid var(--sky-ink); }
+.settings-page .source .m { color: var(--ink-soft); }
+.settings-page .detail {
+    padding: 1.2rem 1.5rem;
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+    background: var(--paper);
+    box-shadow: var(--aisys-shadow-paper);
+}
+.settings-page .model {
+    padding: 0.55rem 0.75rem;
+    border: 1px solid var(--line);
+    border-left: 0.2rem solid var(--line);
+    border-radius: 0.8rem;
+    background: var(--paper);
+    box-shadow: none;
+}
+.settings-page .model.current {
+    border-left: 0.2rem solid var(--amber);
+    background: var(--amber-soft);
+}
+.settings-page .model .mc-id { color: var(--ink); }
+.settings-page .mc-del[data-confirm="true"] {
+    color: #fff;
+    background: var(--error);
+    border-radius: 0.7rem;
+    padding: 0.15rem 0.45rem;
+}
+.settings-page input[type="text"],
+.settings-page input[type="password"],
+.settings-page select {
+    border: 1px solid var(--line);
+    border-radius: 0.65rem;
+    background: var(--paper);
+    color: var(--ink);
+    padding: 0.48rem 0.65rem;
+}
+.settings-page input[type="checkbox"] { accent-color: var(--amber); }
+.settings-page .readout {
+    border: 1px solid var(--line);
+    border-radius: 0.8rem;
+    background: var(--silver-2);
+    color: var(--ink);
+    padding: 0.7rem 0.85rem;
+}
+.settings-page .sep { background: var(--line); }
+.settings-page .audio-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+}
+.settings-page .audio-nav .btn[aria-pressed="true"] {
+    border-color: var(--amber);
+    background: var(--amber-soft);
+}
+.settings-page .meter-track {
+    width: 100%;
+    height: 0.65rem;
+    overflow: hidden;
+    border-radius: 1rem;
+    background: var(--line);
+}
+.settings-page .meter-level {
+    height: 100%;
+    width: 0%;
+    background: var(--sky-ink);
+}
+.settings-page .meter-level.hot { background: var(--amber); }
+.settings-page .preview-row { display: flex; flex-direction: row; gap: 0.45rem; align-items: center; }
+.settings-page .preview-row input { flex: 1 1 auto; min-width: 0; }
+.settings-page .model-editor { display: flex; flex-direction: row; flex-wrap: wrap; gap: 0.6rem; padding-top: 0.45rem; }
+.settings-page .model-editor .field { display: flex; flex-direction: row; align-items: center; gap: 8px; flex: 1 1 14rem; min-width: 0; }
+.settings-page .model-editor .field label { flex: 0 0 auto; white-space: nowrap; line-height: 1.2; color: var(--ink-soft); }
+.settings-page .model-editor .field .ctl, .settings-page .model-editor .field input { flex: 1 1 auto; min-width: 88px; }
+.settings-page .sr-count { color: var(--ink-soft); font-size: 0.8rem; }
+.settings-page .img-placeholder { color: var(--ink-soft); font-size: 0.8rem; }
+.settings-page .source-heading {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.65rem;
+    min-width: 0;
+}
+.settings-page .source-title { color: var(--ink); font-size: 1.2rem; font-weight: 600; }
+.settings-page .source-state.current { color: var(--ink); background: var(--amber-soft); }
+.settings-page .source-state.off { color: var(--ink-soft); border: 1px dashed var(--line); }
+.settings-page .source-state.enabled { color: var(--sky-ink); }
+.settings-page .audio-nav .btn {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 8rem;
+}
+.settings-page .audio-nav small { color: var(--ink-soft); font-size: 0.75rem; font-weight: 400; }
+.settings-page .pro-prompt-toggle { align-self: flex-start; }
+.settings-page .pro-prompt-line { white-space: pre-wrap; }
+.settings-page .pro-variable { color: var(--ink); background: var(--amber-soft); font-weight: 600; border-radius: 0.25rem; padding: 0 0.2rem; }
+/* All tab panes are direct peers; only two participate in layout at a time. */
+.settings-page .body > .detail { min-width: 0; min-height: 0; flex: 1 1 0px; }
+.settings-page .audio-side, .settings-page .pro-side { overflow-y: auto; }
+.settings-page .audio-nav .btn { width: 100%; box-sizing: border-box; }
+.settings-page #proOnly, .settings-page #ifaceOnly { display: flex; flex-direction: column; gap: 6px; }
+.settings-page #audioDetail { display: flex; flex-direction: column; gap: 6px; }
+.settings-page #refBrowse { align-self: flex-start; }
+
+/* ---- 0.15.84: shared top bar (Opus reference) -------------------------------------------------
+   Title with a small amber diamond, the four tabs in one segmented track, the save state as a quiet
+   dot + text, and a round close button pushed to the right. The selected tab is painted inline by
+   AisysSettingsUi.markActiveTab: a class or attribute change is not recomputed by this engine. */
+.settings-page .app .bar { gap: 1.2rem; }
+.settings-page .app .bar .title-mark {
+    flex: 0 0 auto;
+    width: 0.7rem;
+    height: 0.7rem;
+    margin-right: -0.5rem;
+    background: var(--amber);
+    transform: rotate(45deg);
+}
+.settings-page .app .bar .title { font-size: 1.35rem; letter-spacing: 0.18em; white-space: nowrap; }
+.settings-page .app .bar .tabs {
+    flex: 0 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: row;
+    gap: 0.2rem;
+    padding: 0.22rem;
+    border-radius: 1.2rem;
+    background: var(--silver);
+}
+.settings-page .app .bar .tabs .btn {
+    padding: 0.38rem 1rem;
+    border: none;
+    border-radius: 1rem;
+    background: transparent;
+    color: var(--ink-soft);
+    font-size: 0.9rem;
+    white-space: nowrap;
+    box-shadow: none;
+}
+.settings-page .app .bar .tabs .btn:hover { color: var(--ink); }
+/* Overrides amber's pill: the reference shows the state as a dot and muted text, never hidden. The
+   status always carries text (it starts as 已保存), and the display is stated here so amber's one-time
+   :empty rule cannot keep it collapsed. */
+.settings-page .app .bar .status {
+    flex: 0 1 auto;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    padding: 0;
+    background: transparent;
+    color: var(--ink-soft);
+    font-size: 0.82rem;
+    white-space: nowrap;
+}
+.settings-page .app .bar .status::before { background: var(--sky-ink); }
+.settings-page .app .bar .bar-spacer { flex: 1 1 0px; min-width: 0; }
+.settings-page .app .bar .icon-btn {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.3rem;
+    height: 2.3rem;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    background: var(--silver);
+    color: var(--ink-soft);
+    font-size: 1.15rem;
+    line-height: 1;
+    text-align: center;
+}
+.settings-page .app .bar .icon-btn:hover { color: var(--ink); border-color: var(--sky-ink); }
+
+/* ---- shared controls --------------------------------------------------------------------------- */
+/* A segmented choice: a silver track with the chosen option lifted onto paper (painted inline). */
+.settings-page .seg {
+    align-self: flex-start;
+    display: flex;
+    flex-direction: row;
+    gap: 0.2rem;
+    padding: 0.22rem;
+    border-radius: 1.2rem;
+    background: var(--silver);
+}
+.settings-page .app .seg .btn {
+    padding: 0.38rem 1rem;
+    border: none;
+    border-radius: 1rem;
+    background: transparent;
+    color: var(--ink-soft);
+    font-size: 0.88rem;
+    white-space: nowrap;
+    box-shadow: none;
+}
+.settings-page .app .seg .btn:hover { color: var(--ink); }
+/* The selects behind a segmented choice stay the value the commit reads; they are never shown. */
+.settings-page .seg-source { display: none; }
+/* A number with − / + beside it and its unit after it. */
+.settings-page .stepper {
+    align-self: flex-start;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.4rem;
+}
+.settings-page .stepper input[type="text"] { flex: 0 0 4.6rem; width: 4.6rem; text-align: center; }
+.settings-page .app .stepper .step-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.3rem;
+    height: 2.3rem;
+    padding: 0;
+    border-radius: 50%;
+    font-size: 1.1rem;
+    line-height: 1;
+    text-align: center;
+}
+.settings-page .unit { flex: 0 0 auto; color: var(--ink-soft); font-size: 0.85rem; white-space: nowrap; }
+.settings-page .unit-ctl { display: flex; flex-direction: row; align-items: center; gap: 0.4rem; }
+.settings-page .unit-ctl input[type="text"] { flex: 0 0 5.4rem; width: 5.4rem; }
+
+/* ---- 界面 tab ---------------------------------------------------------------------------------- */
+/* Compact left overview & layout sidebar, spacious right main pane (matches Proactive / Audio tabs). */
+.settings-page .body > .hud-stage {
+    flex: 0 1 320px;
+    min-width: 150px;
+    max-width: 340px;
+    box-sizing: border-box;
+    overflow-y: auto;
+    overflow-x: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 0.9rem;
+    background: var(--glass);
+}
+.settings-page .body > .iface-only { flex: 1 1 0px; min-width: 0; box-sizing: border-box; }
+.settings-page #proOnly, .settings-page #ifaceOnly { display: flex; flex-direction: column; gap: 6px; }
+.settings-page .iface-title { color: var(--ink); font-size: 1.35rem; font-weight: 600; }
+.settings-page .iface-sec { display: flex; flex-direction: column; gap: 0.45rem; margin-top: 1.2rem; }
+.settings-page .iface-intro { margin-top: 0.2rem; }
+.settings-page .iface-label { color: var(--ink); font-size: 0.95rem; }
+.settings-page .iface-bubble .field label { flex: 0 0 6.5rem; color: var(--ink-soft); }
+.settings-page .iface-star-first { margin-top: 0.9rem; }
+.settings-page .iface-side-card {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.85rem 0.95rem;
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+    background: var(--paper);
+}
+.settings-page .iface-side-head { color: var(--ink); font-size: 0.95rem; font-weight: 600; }
+.settings-page .iface-scale-seg { flex-wrap: wrap; }
+.settings-page .app .iface-scale-seg .btn { padding: 0.34rem 0.65rem; font-size: 0.84rem; }
+.settings-page .iface-preview-card { gap: 0.55rem; }
+.settings-page .iface-card {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    margin-top: 0.45rem;
+    padding: 0.85rem 1.05rem;
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+    background: var(--paper);
+}
+.settings-page .iface-toggle-row {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.9rem;
+    padding: 0.36rem 0;
+}
+.settings-page .iface-toggle-label {
+    flex: 1 1 0px;
+    min-width: 0;
+    color: var(--ink);
+    font-size: 0.94rem;
+    line-height: 1.45;
+}
+.settings-page .iface-master-row {
+    padding-bottom: 0.65rem;
+    margin-bottom: 0.15rem;
+    border-bottom: 1px dashed var(--line);
+}
+.settings-page .iface-master-label { font-size: 1rem; font-weight: 600; }
+.settings-page .iface-notice-subs { display: flex; flex-direction: column; gap: 0.1rem; }
+.settings-page .iface-inline-field {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.9rem;
+    padding-top: 0.55rem;
+    margin-top: 0.15rem;
+    border-top: 1px dashed var(--line);
+}
+.settings-page .iface-inline-field label { flex: 0 0 auto; color: var(--ink); font-size: 0.94rem; }
+.settings-page .iface-keys {
+    flex: 0 0 auto;
+    margin-top: 0.15rem;
+    padding: 0.75rem 0.9rem;
+    border: 1px solid var(--line);
+    border-radius: 0.9rem;
+    background: var(--silver-2);
+    line-height: 1.55;
+}
+/* Autosaved like the other fields of this page; the button stays in the DOM for old callers only. */
+.settings-page #ifaceSave { display: none; }
+
+/* Compact schematic preview inside the left overview sidebar. */
+:root {
+    --mock-sky-top: #8DB5E8;
+    --mock-sky-low: #B9D3EE;
+    --mock-ground-top: #6E9D4E;
+    --mock-ground-low: #4A7236;
+}
+html.theme-dark {
+    --mock-sky-top: #0D1530;
+    --mock-sky-low: #1B2547;
+    --mock-ground-top: #23361F;
+    --mock-ground-low: #15210F;
+}
+.settings-page .hud-preview {
+    position: relative;
+    flex: 0 0 auto;
+    height: 156px;
+    min-height: 120px;
+    overflow: hidden;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 0.75rem 2.7rem;
+    border-radius: 0.8rem;
+    background: linear-gradient(180deg, var(--mock-sky-top) 0%, var(--mock-sky-low) 100%);
+    background-repeat: no-repeat;
+}
+.settings-page .hud-preview .mock-ground {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 48%;
+    background: linear-gradient(180deg, var(--mock-ground-top) 0%, var(--mock-ground-low) 100%);
+    background-repeat: no-repeat;
+}
+.settings-page .hud-preview .mock-cross {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 44%;
+    color: rgba(255, 255, 255, 0.72);
+    font-size: 1rem;
+    text-align: center;
+}
+.settings-page .hud-preview .mock-hotbar {
+    position: absolute;
+    left: 24%;
+    right: 24%;
+    bottom: 0.45rem;
+    display: flex;
+    flex-direction: row;
+    gap: 1px;
+}
+.settings-page .hud-preview .mock-hotbar i {
+    flex: 1 1 0px;
+    height: 1.25rem;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    background: rgba(0, 0, 0, 0.35);
+}
+/* Positioned so they paint above the absolutely placed ground, like the reply does in game. */
+.settings-page #hudPreviewPortrait {
+    position: relative;
+    z-index: 1;
+    flex: 0 0 auto;
+    max-width: 30%;
+    max-height: 85%;
+    object-fit: cover;
+    border: 2px solid #FCFBFA;
+    border-radius: 0.4rem;
+    background: #DDDDDD;
+}
+/* Base look is the subtitle strip (the default presentation); the bubble look is painted inline. */
+.settings-page .hud-preview .bubble {
+    position: relative;
+    z-index: 1;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 78%;
+    padding: 0.35rem 0.6rem;
+    border: 1px solid rgba(200, 216, 245, 0.18);
+    border-left: 0.22rem solid #E8B65A;
+    border-radius: 0.3rem 0.7rem 0.7rem 0.7rem;
+    background: rgba(18, 20, 34, 0.78);
+    color: #ECEEF6;
+    font-size: 0.78rem;
+    line-height: 1.45;
+}
+.settings-page #hudPreviewTimer { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--amber); }
+.settings-page .hud-preview-pin {
+    position: absolute;
+    z-index: 1;
+    top: 6%;
+    width: 34%;
+    max-height: 44%;
+    overflow: hidden;
+    box-sizing: border-box;
+    padding: 0.35rem 0.45rem;
+    border: 1px solid rgba(200, 216, 245, 0.18);
+    border-radius: 0.5rem;
+    background: rgba(18, 20, 34, 0.78);
+    color: #ECEEF6;
+    font-size: 0.68rem;
+    line-height: 1.4;
+}
+.settings-page .stage-foot { flex: 0 0 auto; display: flex; flex-direction: row; align-items: center; gap: 1rem; }
+.settings-page .stage-foot .hud-preview-caption { flex: 1 1 0px; min-width: 0; color: var(--ink-soft); }
+
+/* ---- 0.15.85: shared switch and section mark ----------------------------------------------------
+   A switch is a button over a hidden checkbox (the checkbox stays the value the form reads); its track
+   colour and knob position are painted inline by AisysProactiveUi.paintSwitch. */
+.settings-page .app .switch {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    width: 2.7rem;
+    height: 1.5rem;
+    min-height: 0;
+    padding: 0.2rem;
+    border: none;
+    border-radius: 0.75rem;
+    background: var(--line);
+    box-sizing: border-box;
+}
+.settings-page .app .switch:hover { transform: none; }
+.settings-page .app .switch .knob {
+    flex: 0 0 auto;
+    width: 1.1rem;
+    height: 1.1rem;
+    border-radius: 50%;
+    background: #FCFBFA;
+}
+.settings-page .star-mark {
+    flex: 0 0 auto;
+    width: 0.5rem;
+    height: 0.5rem;
+    background: var(--amber);
+    transform: rotate(45deg);
+}
+.settings-page .star-sec {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.6rem;
+    margin-top: 1.4rem;
+    color: var(--ink);
+    font-size: 1rem;
+    font-weight: 600;
+}
+.settings-page .pro-count { font-weight: 400; }
+
+/* ---- 主动对话 tab -------------------------------------------------------------------------------- */
+.settings-page .body > .pro-side { flex: 0 1 300px; min-width: 130px; }
+.settings-page .body > .pro-only { flex: 1 1 0px; }
+.settings-page .pro-side { gap: 0.7rem; }
+.settings-page .pro-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    padding: 0.9rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+    background: var(--paper);
+}
+.settings-page .pro-card-title {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.6rem;
+    color: var(--ink);
+    font-size: 1.1rem;
+    font-weight: 600;
+}
+.settings-page .pro-side-head { margin-top: 0.4rem; color: var(--ink-soft); font-size: 0.85rem; }
+.settings-page .pro-gates { display: flex; flex-direction: column; gap: 0.45rem; }
+.settings-page .pro-gate { display: flex; flex-direction: row; align-items: center; gap: 0.6rem; }
+.settings-page .pro-gate-need { flex: 1 1 0px; min-width: 0; color: var(--ink); font-size: 0.88rem; }
+.settings-page .pro-gate-now { flex: 0 1 auto; min-width: 0; color: var(--ink-soft); font-size: 0.8rem; text-align: right; }
+.settings-page .pro-now {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    padding: 0.7rem 0.9rem;
+    border-left: 0.2rem solid var(--amber);
+    border-radius: 0.3rem 0.9rem 0.9rem 0.3rem;
+    background: var(--silver-2);
+}
+.settings-page .pro-now-label { color: var(--ink-soft); font-size: 0.78rem; }
+.settings-page .pro-now-text { color: var(--ink); font-size: 0.95rem; }
+.settings-page #proCountdownBar { width: 0%; }
+.settings-page .app .pro-try { align-self: stretch; text-align: left; }
+.settings-page .side-spacer { flex: 1 1 0px; min-height: 0; }
+.settings-page .pro-file-note { padding-top: 0.6rem; border-top: 1px dashed var(--line); }
+.settings-page .pro-title-row { display: flex; flex-direction: row; align-items: center; gap: 0.6rem; }
+.settings-page .pro-switch-label { flex: 0 0 auto; color: var(--ink); font-size: 0.9rem; }
+.settings-page .pro-field { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin-top: 0.4rem; }
+.settings-page .pro-field label { flex: 0 0 8rem; color: var(--ink); font-size: 0.9rem; }
+.settings-page .pro-field .hint { flex: 1 1 12rem; min-width: 0; }
+.settings-page .pro-trig {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    margin-top: 0.5rem;
+    padding: 0.8rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+    background: var(--paper);
+}
+.settings-page .pro-trig-row { display: flex; flex-direction: row; align-items: center; gap: 1rem; }
+.settings-page .pro-trig-text { flex: 1 1 0px; min-width: 0; display: flex; flex-direction: column; gap: 0.2rem; }
+.settings-page .pro-trig-title { color: var(--ink); font-size: 1rem; }
+.settings-page .pro-trig-sub { margin-top: 0; padding-top: 0.7rem; border-top: 1px dashed var(--line); }
+.settings-page .app .pro-prompt-toggle {
+    align-self: flex-start;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 1.2rem;
+    padding: 0.3rem 0.2rem;
+    border: none;
+    background: transparent;
+    color: var(--ink-soft);
+}
+.settings-page .app .pro-prompt-toggle:hover { transform: none; color: var(--ink); }
+/* A chevron drawn from two borders; AisysProactiveUi turns it to point down when open. */
+.settings-page .chev {
+    flex: 0 0 auto;
+    width: 0.45rem;
+    height: 0.45rem;
+    border-right: 1.5px solid var(--ink-soft);
+    border-bottom: 1.5px solid var(--ink-soft);
+    transform: rotate(-45deg);
+}
+.settings-page #proSave { display: none; }
+
+/* ---- 0.15.86: 音频 tab --------------------------------------------------------------------------- */
+.settings-page .body > .audio-side { flex: 0 1 300px; min-width: 130px; display: flex; flex-direction: column; gap: 0.6rem; }
+.settings-page .audio-side-head { color: var(--ink); font-size: 1.05rem; font-weight: 600; padding: 0.2rem 0.3rem; }
+.settings-page .audio-nav { gap: 0.3rem; }
+/* Section buttons: diamond, name, summary; the chosen one gets paper and an amber edge (inline). */
+.settings-page .app .audio-nav .btn {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 0.7rem;
+    min-width: 0;
+    padding: 0.65rem 0.8rem 0.65rem 0.75rem;
+    border: none;
+    border-left: 0.22rem solid transparent;
+    border-radius: 0.35rem 0.9rem 0.9rem 0.35rem;
+    background: transparent;
+    text-align: left;
+}
+.settings-page .app .audio-nav .btn:hover { background: var(--silver-2); }
+.settings-page .audio-nav .star-mark { margin-top: 0.45rem; }
+.settings-page .audio-nav .nav-text { flex: 1 1 0px; min-width: 0; display: flex; flex-direction: column; gap: 0.1rem; }
+.settings-page .audio-nav .nav-label { color: var(--ink); font-size: 1rem; }
+.settings-page .audio-nav small { color: var(--ink-soft); font-size: 0.78rem; }
+.settings-page .audio-detail { gap: 0.6rem; }
+.settings-page .audio-sec-head { display: flex; flex-direction: row; align-items: center; gap: 0.6rem; }
+.settings-page .audio-sec-head .star-sec { margin-top: 0; }
+.settings-page .sec-tag { font-weight: 400; }
+.settings-page .app .link-btn {
+    padding: 0.2rem 0.3rem;
+    border: none;
+    background: transparent;
+    color: var(--sky-ink);
+    font-size: 0.82rem;
+}
+.settings-page .app .link-btn:hover { transform: none; color: var(--ink); background: transparent; }
+.settings-page .audio-row { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 1rem; }
+.settings-page .switch-field { display: flex; flex-direction: row; align-items: center; gap: 0.55rem; }
+.settings-page .switch-label { color: var(--ink-soft); font-size: 0.86rem; white-space: nowrap; }
+.settings-page .meter-box {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-top: 0.4rem;
+    padding: 1rem 1.1rem;
+    border-radius: 1rem;
+    background: var(--silver-2);
+}
+.settings-page .meter-head { display: flex; flex-direction: row; align-items: center; gap: 0.8rem; }
+.settings-page .meter-title { flex: 0 0 auto; color: var(--ink); font-size: 0.92rem; font-weight: 600; }
+.settings-page .meter-help { flex: 1 1 0px; min-width: 0; }
+/* The threshold line and its label are placed with an inline left: percentage of the track. */
+.settings-page .meter-wrap { position: relative; height: 2.2rem; }
+.settings-page .meter-wrap .meter-track { position: absolute; left: 0; right: 0; bottom: 0.35rem; display: block; height: 0.6rem; }
+.settings-page .meter-th { position: absolute; bottom: 0; width: 2px; height: 1.3rem; margin-left: -1px; background: var(--ink); }
+.settings-page .meter-th-label { position: absolute; top: 0; margin-left: -1rem; width: 2rem; text-align: center; color: var(--ink-soft); font-size: 0.7rem; }
+.settings-page .params { display: flex; flex-direction: row; flex-wrap: wrap; gap: 1rem 1.2rem; margin-top: 0.6rem; }
+.settings-page .param { flex: 0 1 30%; min-width: 8rem; display: flex; flex-direction: column; gap: 0.35rem; }
+.settings-page .param label { color: var(--ink); font-size: 0.86rem; }
+/* A unit inside the field's right edge. */
+.settings-page .unit-in { position: relative; display: block; }
+.settings-page .unit-in input[type="text"] { width: 100%; box-sizing: border-box; padding-right: 3rem; }
+.settings-page .unit-in .unit { position: absolute; right: 0.85rem; top: 0.55rem; font-size: 0.8rem; }
+.settings-page .audio-detail .field { margin-top: 0.2rem; }
+.settings-page .audio-detail .field label { flex: 0 0 7rem; color: var(--ink-soft); font-size: 0.86rem; }
+.settings-page .audio-detail .audio-sec-head + .field { margin-top: 0.6rem; }
+.settings-page .adapter-note { padding-left: 7.6rem; }
+.settings-page .ref-box {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-top: 0.8rem;
+    padding: 1rem 1.1rem;
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+}
+.settings-page .ref-title { color: var(--ink); font-size: 0.95rem; font-weight: 600; }
+.settings-page .ref-default {
+    align-self: flex-start;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.2rem 0.75rem;
+    border-radius: 1rem;
+    background: var(--amber-soft);
+    color: var(--ink);
+    font-size: 0.82rem;
+}
+.settings-page .preview-row {
+    margin-top: 1rem;
+    padding: 0.9rem 1rem;
+    border-radius: 1rem;
+    background: var(--silver-2);
+}
+.settings-page #audioBtnRow { display: none; }
+
+/* ---- 0.15.87: 对话 API tab ----------------------------------------------------------------------- */
+.settings-page .body > .side { flex: 0 1 300px; min-width: 130px; }
+.settings-page .side-title-row { display: flex; flex-direction: row; align-items: center; gap: 0.6rem; padding: 0.2rem 0.3rem; }
+.settings-page .side-title-row .side-head { color: var(--ink); font-size: 1.05rem; font-weight: 600; }
+.settings-page .side-title-row .sr-count { color: var(--ink-soft); font-size: 0.82rem; }
+.settings-page .sources { gap: 0.3rem; }
+/* Row classes are written when the row is created, so these selectors are evaluated correctly. */
+.settings-page .source {
+    padding: 0.7rem 0.9rem;
+    border: none;
+    border-left: 0.22rem solid transparent;
+    border-radius: 0.35rem 0.9rem 0.9rem 0.35rem;
+    background: transparent;
+}
+.settings-page .source:hover { background: var(--silver-2); }
+.settings-page .source.selected { border-top: none; border-bottom: none; border-left: 0.22rem solid var(--amber); background: var(--paper); box-shadow: var(--aisys-shadow-sm); }
+.settings-page .source.active { border: none; border-left: 0.22rem solid transparent; background: transparent; box-shadow: none; }
+.settings-page .source.active.selected { border-left: 0.22rem solid var(--amber); background: var(--paper); box-shadow: var(--aisys-shadow-sm); }
+.settings-page .source .n { color: var(--ink); font-size: 1rem; }
+.settings-page .source .m { color: var(--ink-soft); font-size: 0.78rem; margin-top: 0.2rem; }
+.settings-page .sr-badge { flex: 0 0 auto; padding: 0.1rem 0.55rem; border-radius: 1rem; font-size: 0.74rem; }
+.settings-page .sr-badge.current { background: var(--amber-soft); color: var(--ink); }
+.settings-page .sr-badge.off { border: 1px dashed var(--line); color: var(--ink-soft); }
+.settings-page .sr-dot { width: 0.55rem; height: 0.55rem; }
+.settings-page .add-box { display: flex; flex-direction: column; gap: 0.4rem; padding-top: 0.6rem; border-top: 1px dashed var(--line); }
+.settings-page .add-row { display: flex; flex-direction: row; align-items: center; gap: 0.5rem; }
+.settings-page .add-row .ctl { flex: 1 1 0px; min-width: 0; }
+.settings-page .chat-detail { gap: 0.55rem; }
+.settings-page .source-heading { gap: 0.8rem; }
+.settings-page .source-title { font-size: 1.55rem; }
+.settings-page .source-state { flex: 0 0 auto; padding: 0.15rem 0.6rem; border: 1px dashed transparent; border-radius: 1rem; color: var(--ink); font-size: 0.78rem; }
+.settings-page .chat-detail .field label { flex: 0 0 7rem; color: var(--ink-soft); font-size: 0.86rem; }
+.settings-page .chat-detail .star-sec { margin-top: 1rem; }
+.settings-page #chatSep1, .settings-page #selectedModelFields, .settings-page #modelContextNote,
+.settings-page #modelMaxTokensNote, .settings-page #modelMeta { display: none; }
+.settings-page .models-head { display: flex; flex-direction: row; align-items: center; gap: 0.8rem; margin-top: 0.8rem; }
+.settings-page .models-head .star-sec { margin-top: 0; }
+.settings-page .models { gap: 0.4rem; margin: 0.2rem 0 0; }
+.settings-page .model {
+    gap: 0.8rem;
+    padding: 0.6rem 0.9rem;
+    border: 1px solid transparent;
+    border-left: 1px solid transparent;
+    border-radius: 0.9rem;
+    background: transparent;
+    box-shadow: none;
+}
+.settings-page .model:hover { background: var(--silver-2); }
+.settings-page .model.current { border: 1px solid var(--line); background: var(--paper); }
+/* The radio: a ring, and an amber dot inside it on the source's model. */
+.settings-page .mc-pick {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.2rem;
+    height: 1.2rem;
+    border: 1.5px solid var(--ink-soft);
+    background: transparent;
+}
+.settings-page .model.current .mc-pick { border-color: var(--amber); background: transparent; }
+.settings-page .mc-pick-dot { width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--amber); }
+.settings-page .model .mc-id { color: var(--ink); font-size: 0.95rem; }
+.settings-page .mc-raw { color: var(--ink-soft); font-family: "JetBrains Mono", "Cascadia Mono", Consolas, monospace; font-size: 0.78rem; }
+.settings-page .mc-ctx { padding: 0.1rem 0.5rem; border-radius: 1rem; background: var(--silver); color: var(--ink-soft); font-size: 0.72rem; }
+.settings-page .mc-ctx.manual { color: var(--amber); }
+.settings-page .mc-ctx.tools { color: var(--ink); }
+.settings-page .mc-note { color: var(--ink-soft); font-size: 0.72rem; }
+.settings-page .app .mc-del {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.8rem;
+    height: 1.8rem;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--ink-soft);
+    font-size: 1rem;
+    line-height: 1;
+    text-align: center;
+}
+.settings-page .app .mc-del:hover { background: var(--silver); color: var(--ink); }
+.settings-page .mc-del .chev { border-color: var(--ink-soft); }
+.settings-page .model-editor { padding: 0.2rem 0.9rem 0.4rem 3rem; }
+.settings-page .add-model-row { display: flex; flex-direction: row; align-items: center; gap: 0.6rem; padding-left: 0.9rem; }
+.settings-page .add-model-row .ctl { flex: 0 1 28rem; min-width: 8rem; }
+.settings-page .remove-row {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 1rem;
+    margin-top: 1.2rem;
+    padding-top: 1rem;
+    border-top: 1px dashed var(--line);
+}
+.settings-page .sr-badge { display: flex; flex-direction: row; align-items: center; gap: 0.35rem; }
+.settings-page .sr-badge .star-mark { width: 0.4rem; height: 0.4rem; }
+/* Compact the page chrome and keep both native panes useful at narrow GUI widths. */
+@media (max-width: 520px) {
+    .settings-page .app .bar {
+        flex-wrap: wrap;
+        gap: 0.4rem;
+    }
+    .settings-page .app .bar .tabs {
+        flex: 1 1 100%;
+        width: 100%;
+        box-sizing: border-box;
+        flex-wrap: wrap;
+    }
+    .settings-page .app .bar .tabs .btn {
+        flex: 1 1 4.5rem;
+        min-width: 0;
+        padding: 0.38rem 0.35rem;
+        white-space: normal;
+    }
+    .settings-page .body > .iface-only {
+        flex: 0 1 44%;
+        min-width: 0;
+    }
+    .settings-page .body > .hud-stage {
+        flex: 1 1 0px;
+        min-width: 0;
+    }
+    .settings-page .pro-only > .pro-trig { flex: 0 0 auto; }
+}
+/* Definite text widths let native intrinsic heights include wrapped localized lines. */
+.settings-page .pro-trig-row { width: 100%; }
+.settings-page .pro-trig-text { flex: 1 1 auto; width: calc(100% - 3.7rem); }
+.settings-page .pro-trig-text > span { flex: 0 0 auto; width: 100%; }
+.settings-page .source-heading { flex-wrap: wrap; gap: 0.45rem 0.55rem; }
+.settings-page .source-heading > .source-title { flex: 0 1 auto; min-width: 0; }
+@media (max-width: 720px) {
+    .settings-page .source-heading > .source-title { font-size: 1.3rem; }
+}
+@media (max-width: 520px) {
+    .settings-page .body { flex-direction: column; }
+    .settings-page .body > .side { flex: 0 0 auto; width: 100%; max-height: 22vh; box-sizing: border-box; }
+    .settings-page .body > .detail { flex: 1 1 0px; width: 100%; box-sizing: border-box; }
+    .settings-page .body > .iface-only { flex: 0 0 auto; max-height: 38vh; }
+    .settings-page .body > .hud-stage { flex: 1 1 0px; min-height: 120px; }
+}
+@media (max-width: 520px) {
+    .settings-page .body > .iface-only { max-width: 340px; align-self: center; }
+}
+
+/* Tier-2 gentle tactile motion (transform-only transitions, Zero-FBO). */
+.aisys-row-in { animation: aisys-row-rise 220ms var(--ease-gentle) both; }
+@keyframes aisys-row-rise { from { transform: translateY(4px); } to { transform: none; } }
+
+.settings-page .app .tabs .btn,
+.settings-page .app .seg .btn,
+.settings-page .app .audio-nav .btn,
+.settings-page .app .step-btn,
+.settings-page .app #proSave,
+.settings-page .app #proTryNow,
+.settings-page .app #themeToggle,
+.settings-page .app #close,
+.settings-page .app #add,
+.settings-page .app #activate,
+.settings-page .app #testConnection,
+.settings-page .app #remove,
+.settings-page .app .source,
+.settings-page .app .model {
+    transition: transform var(--dur-hover) var(--ease-gentle);
+}
+.settings-page .app .tabs .btn:hover,
+.settings-page .app .seg .btn:hover,
+.settings-page .app .audio-nav .btn:hover,
+.settings-page .app .step-btn:hover,
+.settings-page .app #proSave:hover,
+.settings-page .app #proTryNow:hover,
+.settings-page .app #add:hover,
+.settings-page .app #activate:hover,
+.settings-page .app #testConnection:hover {
+    transform: translateY(-1px);
+}
+.settings-page .app .source:not(.off):hover,
+.settings-page .app .model:hover {
+    transform: translateX(2px);
+}
+.settings-page .app .tabs .btn:active,
+.settings-page .app .seg .btn:active,
+.settings-page .app .audio-nav .btn:active,
+.settings-page .app .step-btn:active,
+.settings-page .app #proSave:active,
+.settings-page .app #proTryNow:active,
+.settings-page .app #themeToggle:active,
+.settings-page .app #close:active,
+.settings-page .app #add:active,
+.settings-page .app #activate:active,
+.settings-page .app #testConnection:active,
+.settings-page .app #remove:active,
+.settings-page .app .source:not(.off):active,
+.settings-page .app .model:active {
+    transform: scale(0.985);
+    transition-duration: var(--dur-press);
+}
+.settings-page .app .source.off:hover,
+.settings-page .app .source.off:active,
+.settings-page .app [disabled],
+.settings-page .app [disabled]:hover,
+.settings-page .app [disabled]:active {
+    transform: none;
+}
+.settings-page .ctl input,
+.settings-page .ctl select {
+    transform: none;
+    transition: none;
+}
+.settings-page .meter-level {
+    transition: transform 80ms linear;
+    transform-origin: left center;
+}
+
+html.motion-reduced .settings-page .app .tabs .btn,
+html.motion-reduced .settings-page .app .seg .btn,
+html.motion-reduced .settings-page .app .audio-nav .btn,
+html.motion-reduced .settings-page .app .step-btn,
+html.motion-reduced .settings-page .app #proSave,
+html.motion-reduced .settings-page .app #proTryNow,
+html.motion-reduced .settings-page .app #themeToggle,
+html.motion-reduced .settings-page .app #close,
+html.motion-reduced .settings-page .app #add,
+html.motion-reduced .settings-page .app #activate,
+html.motion-reduced .settings-page .app #testConnection,
+html.motion-reduced .settings-page .app #remove,
+html.motion-reduced .settings-page .app .source,
+html.motion-reduced .settings-page .app .model,
+html.motion-off .settings-page .app .tabs .btn,
+html.motion-off .settings-page .app .seg .btn,
+html.motion-off .settings-page .app .audio-nav .btn,
+html.motion-off .settings-page .app .step-btn,
+html.motion-off .settings-page .app #proSave,
+html.motion-off .settings-page .app #proTryNow,
+html.motion-off .settings-page .app #themeToggle,
+html.motion-off .settings-page .app #close,
+html.motion-off .settings-page .app #add,
+html.motion-off .settings-page .app #activate,
+html.motion-off .settings-page .app #testConnection,
+html.motion-off .settings-page .app #remove,
+html.motion-off .settings-page .app .source,
+html.motion-off .settings-page .app .model {
+    transition: none !important;
+}
+html.motion-off .settings-page .meter-level {
+    transition: none !important;
+}
+html.motion-reduced .aisys-row-in,
+html.motion-off .aisys-row-in {
+    animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .settings-page .app .tabs .btn,
+    .settings-page .app .seg .btn,
+    .settings-page .app .audio-nav .btn,
+    .settings-page .app .step-btn,
+    .settings-page .app #proSave,
+    .settings-page .app #proTryNow,
+    .settings-page .app #themeToggle,
+    .settings-page .app #close,
+    .settings-page .app #add,
+    .settings-page .app #activate,
+    .settings-page .app #testConnection,
+    .settings-page .app #remove,
+    .settings-page .app .source,
+    .settings-page .app .model {
+        transition: none !important;
+    }
+    .aisys-row-in {
+        animation: none !important;
+    }
+}

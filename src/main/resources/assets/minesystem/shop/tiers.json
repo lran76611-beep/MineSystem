@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "currency": { "name": "系统积分", "nameKey": "minesystem.shop.currency", "unit": "分" },
+  "tiers": [
+    { "id": "small",     "points": 20,  "label": "小任务", "labelKey": "minesystem.shop.tier.small",     "hint": "几分钟就能完成的收集或制作，比如一组原木、一个熔炉" },
+    { "id": "medium",    "points": 60,  "label": "中任务", "labelKey": "minesystem.shop.tier.medium",    "hint": "需要一次外出或一条小生产线，比如一套铁装备、找到一座村庄" },
+    { "id": "large",     "points": 150, "label": "大任务", "labelKey": "minesystem.shop.tier.large",     "hint": "跨维度、打首领，或者搭建一条完整的产线" },
+    { "id": "milestone", "points": 400, "label": "里程碑", "labelKey": "minesystem.shop.tier.milestone", "hint": "目标线上的关键节点，比如第一次进入下界、击败末影龙" }
+  ],
+  "ai": {
+    "allowItemRewards": false
+  }
+}

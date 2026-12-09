@@ -1,0 +1,408 @@
+/* Task workflow styles: Day/Night Amber editorial task sheet (Zero-FBO, AUI 1.2.7 safe). */
+.opus-tasks .task-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 14px;
+}
+
+.opus-tasks .task-empty,
+.opus-tasks .empty-state {
+    margin: 36px auto;
+    max-width: 320px;
+    padding: 22px 20px;
+    text-align: center;
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--amber);
+    border-radius: 10px;
+    background-color: var(--paper);
+    color: var(--aisys-ink-dim);
+    box-shadow: var(--aisys-shadow-paper);
+    animation: aisys-rise var(--dur-enter) var(--ease-gentle) both;
+}
+
+.opus-tasks .empty-state .empty-title {
+    color: var(--ink);
+    font-weight: 600;
+    margin-bottom: 4px;
+}
+
+.opus-tasks .task-card {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--amber);
+    border-radius: 8px;
+    background-color: var(--paper);
+    box-shadow: var(--aisys-shadow-sm);
+    transition: transform var(--dur-hover) var(--ease-gentle),
+                background-color var(--dur-hover) var(--ease-gentle);
+}
+
+.opus-tasks .task-card.tracked,
+.opus-tasks .task-card[data-state="available"] {
+    border-left: 3px solid var(--sky-ink);
+}
+
+.opus-tasks .task-card.finished,
+.opus-tasks .task-card[data-state="finished"] {
+    border-left: 3px solid var(--success);
+    background-color: var(--paper-muted);
+}
+
+.opus-tasks .task-card:hover {
+    transform: translateY(-1px);
+    box-shadow: var(--lift-shadow);
+}
+
+.opus-tasks .task-card:active {
+    transform: scale(0.985);
+    transition-duration: var(--dur-press);
+}
+
+.opus-tasks .task-card.focused {
+    box-shadow: 0 0 3px 2px var(--aisys-lavender);
+}
+
+.opus-tasks .task-list.aisys-stagger > .task-card {
+    animation: aisys-rise var(--dur-glide) var(--ease-gentle) both;
+}
+
+.opus-tasks .task-list.aisys-stagger > .task-card:nth-child(2) { animation-delay: 35ms; }
+.opus-tasks .task-list.aisys-stagger > .task-card:nth-child(3) { animation-delay: 70ms; }
+.opus-tasks .task-list.aisys-stagger > .task-card:nth-child(4) { animation-delay: 105ms; }
+.opus-tasks .task-list.aisys-stagger > .task-card:nth-child(5) { animation-delay: 140ms; }
+.opus-tasks .task-list.aisys-stagger > .task-card:nth-child(6) { animation-delay: 175ms; }
+.opus-tasks .task-list.aisys-stagger > .task-card:nth-child(7) { animation-delay: 210ms; }
+.opus-tasks .task-list.aisys-stagger > .task-card:nth-child(n+8) { animation-delay: 245ms; }
+
+.opus-tasks .task-head,
+.opus-tasks .q-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.opus-tasks .task-title,
+.opus-tasks .q-title {
+    flex: 1 1 auto;
+    font-weight: 600;
+    color: var(--ink);
+}
+
+.opus-tasks .task-pill,
+.opus-tasks .q-badge {
+    flex: 0 0 auto;
+    padding: 1px 8px;
+    border-radius: 9px;
+    font-size: var(--aisys-font-sm);
+    background-color: var(--amber-soft);
+    color: var(--ink);
+}
+
+.opus-tasks .task-card.tracked .task-pill {
+    background-color: var(--sky);
+    color: var(--sky-ink);
+}
+
+.opus-tasks .task-card.finished .task-pill {
+    background-color: var(--success-soft);
+    color: var(--success);
+}
+
+.opus-tasks .task-progress-track {
+    height: 4px;
+    border-radius: 2px;
+    background-color: var(--silver);
+    overflow: hidden;
+}
+
+.opus-tasks .task-progress-fill {
+    height: 4px;
+    width: 100%;
+    border-radius: 2px;
+    background-color: var(--amber);
+    transform-origin: 0 50%;
+    transition: transform var(--dur-progress) var(--ease-gentle);
+}
+
+.opus-tasks .task-card.tracked .task-progress-fill {
+    background-color: var(--sky-ink);
+}
+
+.opus-tasks .task-card.finished .task-progress-fill {
+    background-color: var(--success);
+}
+
+.opus-tasks .q-desc {
+    color: var(--ink-soft);
+}
+
+.opus-tasks .steps {
+    margin: 2px 0 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.opus-tasks .step {
+    display: flex;
+    flex-direction: column;
+    padding: 2px 6px;
+    border-radius: var(--aisys-radius-sm);
+    color: var(--aisys-ink-dim);
+}
+
+.opus-tasks .step-main {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+}
+
+.opus-tasks .step-dot {
+    flex: 0 0 auto;
+    width: 6px;
+    height: 6px;
+    border-radius: 3px;
+    background-color: var(--amber);
+    align-self: center;
+}
+
+.opus-tasks .step.done {
+    color: var(--success);
+}
+
+.opus-tasks .step.current {
+    color: var(--ink);
+    font-weight: 600;
+    background-color: var(--amber-soft);
+}
+
+.opus-tasks .step.later {
+    color: var(--ink-later);
+}
+
+.opus-tasks .step-progress {
+    flex: 0 0 auto;
+    margin-left: 8px;
+    padding: 0 7px;
+    border-radius: 9px;
+    border: 1px solid var(--line);
+    background-color: var(--sky);
+    color: var(--sky-ink);
+    font-size: var(--aisys-font-sm);
+    font-weight: 600;
+}
+
+.opus-tasks .step-progress.confirm {
+    border-color: var(--amber);
+    background-color: var(--amber-soft);
+    color: var(--ink);
+}
+
+.opus-tasks .step-progress.done {
+    border-color: var(--success);
+    background-color: var(--success-soft);
+    color: var(--success);
+}
+
+.opus-tasks .step-ftb-loc {
+    display: block;
+    align-self: flex-start;
+    margin-top: 3px;
+    padding: 1px 7px;
+    border-radius: 5px;
+    border: 1px solid var(--amber);
+    background-color: var(--amber-soft);
+    color: var(--ink);
+    font-size: var(--aisys-font-sm);
+    font-weight: 600;
+    white-space: normal;
+}
+
+.opus-tasks .step-need {
+    display: block;
+    align-self: flex-start;
+    margin-top: 3px;
+    padding: 1px 7px;
+    border-radius: 5px;
+    border: 1px solid var(--line);
+    background-color: var(--sky);
+    color: var(--sky-ink);
+    font-size: var(--aisys-font-sm);
+    font-weight: 500;
+    white-space: normal;
+}
+
+.opus-tasks .q-reward,
+.opus-tasks .q-prize {
+    color: var(--aisys-honey);
+    font-size: var(--aisys-font-sm);
+}
+
+.opus-tasks .q-prize {
+    color: var(--aisys-ink-muted);
+}
+
+.opus-tasks .q-prize.claimed {
+    color: var(--aisys-honey);
+}
+
+.opus-tasks .task-foot,
+.opus-tasks .task-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.opus-tasks .task-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.opus-tasks .goal-link,
+.opus-tasks .card-link {
+    flex: 0 0 auto;
+    align-self: flex-start;
+    cursor: pointer;
+    border: 1px solid var(--line);
+    background-color: var(--sky);
+    color: var(--sky-ink);
+    border-radius: 9px;
+    padding: 2px 9px;
+    font: inherit;
+    font-size: var(--aisys-font-sm);
+    transition: transform var(--dur-hover) var(--ease-gentle),
+                background-color var(--dur-hover) var(--ease-gentle),
+                color var(--dur-hover) var(--ease-gentle);
+}
+
+.opus-tasks .card-link {
+    border-color: var(--amber);
+    background-color: var(--amber-soft);
+    color: var(--ink);
+}
+
+.opus-tasks .goal-link:hover,
+.opus-tasks .card-link:hover {
+    transform: translateY(-1px);
+    background-color: var(--amber-soft);
+    color: var(--ink);
+}
+
+.opus-tasks .goal-link:active,
+.opus-tasks .card-link:active {
+    transform: scale(0.985);
+    transition-duration: var(--dur-press);
+}
+
+.opus-tasks .task-action {
+    flex: 0 0 auto;
+    padding: 3px 10px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background-color: var(--silver);
+    color: var(--ink);
+    cursor: pointer;
+    font: inherit;
+    font-size: var(--aisys-font-sm);
+    transition: transform var(--dur-hover) var(--ease-gentle),
+                background-color var(--dur-hover) var(--ease-gentle),
+                color var(--dur-hover) var(--ease-gentle);
+}
+
+.opus-tasks .task-action:hover {
+    transform: translateY(-1px);
+    background-color: var(--silver-2);
+}
+
+.opus-tasks .task-action:active {
+    transform: scale(0.985);
+    transition-duration: var(--dur-press);
+}
+
+.opus-tasks .task-action.confirm {
+    border-color: var(--oxblood);
+    background-color: var(--oxblood);
+    color: #FCFBFA;
+}
+
+.opus-tasks .task-action:disabled {
+    background-color: var(--silver-disabled);
+    color: var(--ink-disabled);
+    border-color: var(--line-dim);
+    box-shadow: none;
+    cursor: default;
+    transform: none;
+}
+
+.opus-tasks .done-wrap {
+    margin-top: 6px;
+    border-top: 1px solid var(--line-dim);
+    padding-top: 8px;
+}
+
+.opus-tasks .done-toggle {
+    border: 0;
+    background: transparent;
+    color: var(--ink-soft);
+    cursor: pointer;
+    font: inherit;
+    font-size: var(--aisys-font-sm);
+    letter-spacing: 0.04em;
+    padding: 2px 4px;
+    transition: color var(--dur-hover) var(--ease-gentle);
+}
+
+.opus-tasks .done-toggle:hover {
+    color: var(--ink);
+}
+
+.opus-tasks .done-list {
+    display: none;
+    flex-direction: column;
+    gap: 5px;
+    margin-top: 6px;
+}
+
+.opus-tasks .done-wrap.open .done-list {
+    display: flex;
+}
+
+.opus-tasks .done-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border: 1px solid var(--line-dim);
+    border-left: 3px solid var(--success);
+    border-radius: var(--aisys-radius-sm);
+    background-color: var(--paper-muted);
+}
+
+.opus-tasks .done-title {
+    flex: 1 1 auto;
+    color: var(--ink);
+}
+
+.opus-tasks .done-date {
+    flex: 0 0 auto;
+    color: var(--aisys-ink-muted);
+    font-size: var(--aisys-font-sm);
+}
+
+.opus-tasks .task-summary {
+    color: var(--aisys-ink-muted);
+    font-size: var(--aisys-font-sm);
+}

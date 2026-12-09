@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="aui-viewport" content="mode=gui,zoom=1,min-zoom=0.25,max-zoom=4,user-scalable=false">
+    <title>MineSystem — Terminal call</title>
+    <link rel="stylesheet" href="/aisys/tokens.css">
+    <style>
+        /* The system terminal calling before the link (docs/HANDOFF_FIRST_LINK.md, TerminalSummonsOverlay).
+           The HUD is closed until then, so the call has this page of its own: one strip with the HUD
+           subtitle's look. Like avatar.html it links tokens.css only, keeps the world visible and never
+           takes a click. TerminalSummonsOverlay writes the width, left and bottom inline and removes the
+           page when the call ends; the fade is the keyframes below, which start with the page. */
+        html, body { margin: 0; padding: 0; background: transparent; pointer-events: none; }
+        html { font-size: 9px; }
+        .ts {
+            position: fixed; left: 0; bottom: 84px;
+            display: flex; flex-direction: column; align-items: center; box-sizing: border-box;
+            font-size: 9px; padding: 0.6em 1.8em 0.75em; border-radius: 1.2em;
+            font-family: "Microsoft YaHei", "Microsoft YaHei UI", "Noto Sans SC", sans-serif;
+            color: rgba(255, 255, 255, 0.97); background: rgba(10, 14, 28, 0.42);
+            animation: ts-life 4.4s linear;
+        }
+        /* Ends on 0 at 95%: the page is removed at about 96%, before the animation finishes. */
+        @keyframes ts-life {
+            0% { transform: translateY(6px) scale(0.96); }
+            8%, 80% { transform: translateY(0) scale(1); }
+            95%, 100% { transform: translateY(4px) scale(0.96); }
+        }
+        .ts-name { font-size: 1.05em; font-weight: bold; line-height: 1.35; color: rgba(240, 192, 104, 0.98); letter-spacing: 0.3em; text-stroke: 1px rgba(8, 10, 20, 0.85); }
+        .ts-text { display: block; text-align: center; font-size: 1.6em; line-height: 1.55; white-space: pre-wrap; word-break: break-all; color: rgba(255, 255, 255, 0.97); text-stroke: 1px rgba(8, 10, 20, 0.85); }
+        .ts-src { display: none; margin-top: 0.3em; font-size: 1em; line-height: 1.4; color: rgba(236, 238, 246, 0.72); text-stroke: 1px rgba(8, 10, 20, 0.85); }
+    </style>
+</head>
+<body>
+<div class="ts" id="ts"><b class="ts-name" id="tsName"></b><div class="ts-text" id="tsText"></div><div class="ts-src" id="tsSrc"></div></div>
+</body>
+</html>

@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html class="theme-dark">
+<head>
+    <meta charset="utf-8">
+    <meta name="aui-viewport" content="mode=gui,zoom=1,min-zoom=0.25,max-zoom=4,user-scalable=false">
+    <meta name="aui-mouse-events" content="intercept">
+    <title>MineSystem — 任务</title>
+    <link rel="stylesheet" href="/aisys/ui.css">
+    <link rel="stylesheet" href="/aisys/amber.css">
+    <link rel="stylesheet" href="/aisys/opus-tasks.css">
+</head>
+<body class="opus-tasks">
+<div class="app">
+    <div class="bar">
+        <span class="title" id="pageTitle">任务</span>
+        <span class="status" id="status"></span>
+        <button class="btn" id="autoPlanToggle" type="button">自动规划：开</button>
+        <button class="btn" id="refresh" type="button">刷新进度</button>
+        <span class="bar-spacer"></span>
+        <button class="btn close" id="close" type="button" aria-label="关闭">×</button>
+    </div>
+    <div class="task-list" id="quests"></div>
+</div>
+</body>
+</html>

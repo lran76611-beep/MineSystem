@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html class="theme-dark settings-page">
+<head>
+    <meta charset="utf-8">
+    <meta name="aui-viewport" content="mode=gui,zoom=1,min-zoom=0.25,max-zoom=4,user-scalable=false">
+    <meta name="aui-mouse-events" content="intercept">
+    <title>MineSystem — Sources</title>
+    <link rel="stylesheet" href="/aisys/ui.css">
+    <link rel="stylesheet" href="/aisys/amber.css">
+    <link rel="stylesheet" href="/aisys/opus-settings.css">
+    <style>
+        /* Each tab owns two peers in the same bounded flex row. Keep scrolling on
+           those peers: nested auto-sized flex/percentage chains previously looped
+           in AUI. Shipped-document tests exercise every tab at small viewports. */
+
+        /* First-use navigation must remain visible while the source/model form scrolls. */
+        .activation-footer {
+            flex: 0 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            padding-top: 6px;
+            border-top: 1px solid var(--aisys-edge);
+        }
+
+        .body {
+            flex: 1 1 auto;
+            min-height: 0;
+            display: flex;
+            flex-direction: row;
+            gap: 10px;
+        }
+
+        .side {
+            flex: 0 1 210px;
+            min-width: 96px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            min-height: 0;
+        }
+
+        .side-head {
+            color: var(--aisys-ink-muted);
+            font-size: var(--aisys-font-sm);
+        }
+
+        .sources {
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            padding-right: 4px;
+        }
+
+        .source {
+            padding: 6px 8px;
+            border: none;
+            border-left: 3px solid var(--aisys-edge);
+            border-radius: var(--aisys-radius-sm);
+            background: linear-gradient(155deg, var(--aisys-paper-light) 0%, var(--aisys-paper-shade) 100%);
+            background-repeat: no-repeat;
+            cursor: pointer; box-shadow: var(--aisys-shadow-sm);
+        }
+
+        .source:hover {
+            background: var(--aisys-lavender-soft);
+        }
+
+        .source.active {
+            border-left-color: var(--aisys-lavender);
+            background: var(--aisys-lavender-soft);
+        }
+
+        /* A disabled source stays listed and legible, but plainly inert: it is kept on purpose,
+           so hiding it would make the setting feel like a deletion. */
+        .source.off {
+            background-color: var(--paper-locked);
+            color: var(--ink-disabled);
+            border-color: var(--line-dim);
+        }
+
+        .source.off .n {
+            color: var(--aisys-ink-muted);
+        }
+
+        .sr-head {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            gap: 6px;
+        }
+
+        /* The enable dot. Sized and placed to sit on the name's baseline, and given a pointer
+           cursor of its own so it does not read as decoration. */
+        .sr-dot {
+            flex: 0 0 auto;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            box-sizing: border-box;
+            border: 1px solid var(--aisys-edge);
+            background: var(--aisys-panel);
+            cursor: pointer;
+        }
+
+        .source:not(.off) .sr-dot {
+            background: var(--aisys-lavender);
+            border-color: var(--aisys-lavender);
+        }
+
+        .source .n {
+            color: #4b4553;
+            flex: 1 1 auto;
+            min-width: 0;
+        }
+
+        .source .m {
+            color: var(--aisys-ink-muted);
+            font-size: var(--aisys-font-sm);
+            margin-top: 2px;
+        }
+
+        /* ---- model list ---- */
+
+        .sec {
+            color: var(--aisys-ink-muted);
+            font-size: var(--aisys-font-sm);
+            margin-top: 2px;
+        }
+
+        .models {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            margin: 4px 0;
+        }
+
+        /* A pointer over the whole row, because the whole row is the control: the name is the most
+           natural place to click and it now selects the model, so the cursor has to say so. */
+        .model {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            gap: 7px;
+            padding: 5px 8px;
+            border: none;
+            border-left: 3px solid var(--aisys-edge);
+            border-radius: var(--aisys-radius-sm);
+            background: linear-gradient(155deg, var(--aisys-paper-light) 0%, var(--aisys-paper-shade) 100%);
+            background-repeat: no-repeat;
+            box-shadow: var(--aisys-shadow-sm);
+            cursor: pointer;
+        }
+
+        .model:hover {
+            background: var(--aisys-lavender-soft);
+        }
+
+        .model.current {
+            border-left-color: var(--aisys-lavender);
+            background: var(--aisys-lavender-soft);
+        }
+
+        /* The radio-like pick control: selecting a model is the row's main action, so it gets a
+           control-shaped target rather than relying on the whole row being clickable. */
+        .mc-pick {
+            flex: 0 0 auto;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            box-sizing: border-box;
+            border: 1px solid var(--aisys-edge);
+            cursor: pointer;
+        }
+
+        .model.current .mc-pick {
+            border-color: var(--aisys-lavender-deep);
+            background: var(--aisys-lavender);
+        }
+
+        .mc-mid {
+            flex: 1 1 auto;
+            min-width: 0;
+        }
+
+        .mc-id {
+            color: #4b4553;
+            word-break: break-all;
+        }
+
+        .mc-meta {
+            color: var(--aisys-ink-muted);
+            font-size: var(--aisys-font-sm);
+        }
+
+        .mc-note {
+            flex: 0 0 auto;
+            color: var(--aisys-ink-muted);
+            font-size: var(--aisys-font-sm);
+        }
+
+        .mc-del {
+            flex: 0 0 auto;
+            color: var(--aisys-ink-muted);
+            cursor: pointer;
+            padding: 0 2px;
+        }
+
+        .mc-del:hover {
+            color: #b4534f;
+        }
+
+        /* A read-only block of text: the persona's own terms, and why the companion last stayed quiet.
+           Bordered rather than bare so it reads as something quoted from elsewhere. */
+        .readout {
+            padding: 5px 7px;
+            border: 1px solid var(--aisys-edge);
+            border-radius: var(--aisys-radius-sm);
+            background: var(--aisys-panel-deep);
+            color: var(--aisys-ink-dim);
+            font-size: var(--aisys-font-sm);
+        }
+
+        .model-empty {
+            color: var(--aisys-ink-muted);
+            font-size: var(--aisys-font-sm);
+            padding: 4px 2px;
+        }
+
+        /* The context value on a model row: a quiet figure, since it is reference rather than a
+           control - editing happens in the field below the list, for the model that is selected. */
+        .mc-ctx {
+            flex: 0 0 auto;
+            color: var(--aisys-ink-muted);
+            font-size: var(--aisys-font-sm);
+        }
+
+        .mc-ctx.manual {
+            color: var(--aisys-lavender-deep);
+        }
+
+        .detail {
+            flex: 1 1 auto;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            overflow-y: auto;
+            padding-right: 4px;
+        }
+
+        .field {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .field label {
+            flex: 0 0 92px;
+            color: #6f6878;
+        }
+
+        .field .ctl {
+            flex: 1 1 auto;
+            min-width: 0;
+        }
+
+        /* Sizing kept exactly as the original (`width: 100%` inside a flex item
+           with `min-width: 0`); only the skin changes. */
+        /* Same as the save page: a field without an edge reads as empty space.
+           Scoped to text inputs, like proactive.html does. A bare `input` selector also matched
+           checkboxes, and width:100% then stretched them across their row - which is what made them
+           look like empty unlabelled boxes with the label pushed out of the column. AUI understands
+           the attribute selector, so this is the whole fix and no class per checkbox is needed. */
+        /* A checkbox needs a size: AUI gives an unstyled one no intrinsic width, so it collapses to
+           nothing and the control cannot be seen or clicked. Explicit rather than `auto`, because auto
+           resolves to zero here. */
+        input[type="checkbox"] {
+            width: 14px;
+            height: 14px;
+            flex: 0 0 auto;
+            padding: 0;
+        }
+
+        input[type="text"],
+        input[type="password"],
+        select {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 4px 6px;
+            border: 1px solid var(--aisys-edge);
+            border-radius: var(--aisys-radius-sm);
+            background: #ffffff;
+            color: var(--aisys-ink);
+            font-family: inherit;
+            font-size: var(--aisys-font-md);
+        }
+
+        input::placeholder {
+            color: var(--aisys-ink-muted);
+        }
+
+        input:focus,
+        select:focus {
+            border-color: var(--aisys-lavender);
+        }
+
+        .row {
+            display: flex;
+            flex-direction: row;
+            flex-wrap: wrap;
+            gap: 6px;
+            align-items: center;
+        }
+
+        .hint {
+            color: var(--aisys-ink-muted);
+            font-size: var(--aisys-font-sm);
+            min-width: 0;
+        }
+
+        .meta {
+            color: #4f7a5c;
+            font-size: var(--aisys-font-sm);
+        }
+
+        .err {
+            color: #9c5560;
+            font-size: var(--aisys-font-sm);
+        }
+
+        .sep {
+            height: 1px;
+            background: var(--aisys-edge-soft);
+            margin: 4px 0;
+        }
+
+        /* GUI scale adaptation: the sidebar is a fixed share of the layout width,
+           which equals the Minecraft GUI width in `gui` mode. It shrinks with the
+           viewport instead of forcing the form off-screen. */
+        @media (max-width: 760px) {
+            .side { flex-basis: 148px; }
+            .field label { flex-basis: 64px; }
+            .field { gap: 5px; }
+            .source { padding: 4px 6px; }
+        }
+
+        @media (max-width: 520px) {
+            .side { flex-basis: 104px; }
+            .field label { flex-basis: 50px; }
+        }
+    </style>
+</head>
+<body class="settings-page">
+<div class="aisys-particles">
+<i class="p1" style="left:6vw;top:100vh;width:3px;height:3px;animation-duration:26s;animation-delay:0s"></i>
+<i class="p2" style="left:16vw;top:104vh;width:2px;height:2px;animation-duration:31s;animation-delay:3s"></i>
+<i class="p3" style="left:27vw;top:101vh;width:4px;height:4px;animation-duration:24s;animation-delay:7s"></i>
+<i class="p1" style="left:38vw;top:106vh;width:2px;height:2px;animation-duration:34s;animation-delay:1s"></i>
+<i class="p2" style="left:49vw;top:102vh;width:3px;height:3px;animation-duration:22s;animation-delay:9s"></i>
+<i class="p3" style="left:58vw;top:107vh;width:2px;height:2px;animation-duration:29s;animation-delay:5s"></i>
+<i class="p1" style="left:67vw;top:103vh;width:4px;height:4px;animation-duration:33s;animation-delay:12s"></i>
+<i class="p2" style="left:76vw;top:105vh;width:3px;height:3px;animation-duration:25s;animation-delay:2s"></i>
+<i class="p3" style="left:85vw;top:100vh;width:2px;height:2px;animation-duration:36s;animation-delay:8s"></i>
+<i class="p1" style="left:93vw;top:106vh;width:3px;height:3px;animation-duration:28s;animation-delay:15s"></i>
+<i class="p2" style="left:12vw;top:102vh;width:2px;height:2px;animation-duration:30s;animation-delay:18s"></i>
+<i class="p3" style="left:71vw;top:108vh;width:3px;height:3px;animation-duration:23s;animation-delay:20s"></i>
+</div>
+<div class="app">
+    <div class="bar">
+        <span class="title-mark"></span>
+        <span class="title" id="pageTitle">设置</span>
+        <!-- The four tabs sit in one segmented track, as in the Opus reference; the selected one is
+             painted inline by AisysSettingsUi.markActiveTab (a class change is not recomputed here).
+             The unprompted-speech settings used to be their own screen. They are a tab here now: one
+             settings surface, so a player looking for "where do I turn this off" has one place to look. -->
+        <div class="tabs" id="tabs">
+            <button class="btn" id="tabChat" type="button">对话 API</button>
+            <button class="btn" id="tabAudio" type="button">音频 API</button>
+            <button class="btn" id="tabProactive" type="button">主动对话</button>
+            <button class="btn" id="tabInterface" type="button">界面</button>
+        </div>
+        <span class="status" id="status" data-state="saved">已保存</span>
+        <span class="bar-spacer"></span>
+        <button class="btn icon-btn" id="close" type="button">×</button>
+    </div>
+    <div class="body">
+        <!-- ---- 对话 API ---- Opus reference: the player's sources on the left (name, a badge for the current
+             or a stopped one, protocol type and model count), the selected source on the right: a header
+             with the enable switch and "make current", the connection fields, then the model list with
+             its tools-only switch and fetch button, and the removal at the foot. Ids are unchanged; the
+             toggle button is now the switch and is painted inline by updateSourceActions. -->
+        <div class="side" id="side">
+            <div class="side-title-row">
+                <span class="side-head" id="listHead">来源</span>
+                <span class="bar-spacer"></span>
+                <span class="sr-count" id="sourceCount"></span>
+            </div>
+            <div class="sources" id="sources"></div>
+            <!-- Choose what to add from, after the list rather than above it. Sitting above, the
+                 type selector was the first thing in the column and read as the list's heading -
+                 which is how a list of a player's endpoints came to look like a list of vendors. -->
+            <div class="add-box">
+                <span class="hint" id="addHead">从模板新增</span>
+                <div class="add-row"><span class="ctl"><select id="presetPicker"></select></span><button class="btn" id="add" type="button">新增来源</button></div>
+            </div>
+        </div>
+        <div class="detail chat-detail" id="chatDetail">
+            <div class="source-heading" id="sourceHeading">
+                <span class="source-title" id="sourceTitle"></span>
+                <span class="source-state" id="sourceState"></span>
+                <span class="bar-spacer"></span>
+                <button class="switch" id="toggle" type="button"><span class="knob"></span></button>
+                <span class="switch-label" id="toggleLabel">启用</span>
+                <button class="btn" id="activate" type="button">设为当前</button>
+            </div>
+            <span class="star-sec" id="secSourceRow"><span class="star-mark"></span><span id="secSource">接入信息</span></span>
+            <div class="field">
+                <label id="lblName">名称</label>
+                <span class="ctl"><input id="name" type="text" autocomplete="off"></span>
+            </div>
+            <div class="field">
+                <label id="lblProtocol">协议</label>
+                <span class="ctl"><select id="protocol"></select></span>
+            </div>
+            <div class="field">
+                <label id="lblBaseUrl">Base URL</label>
+                <span class="ctl"><input id="baseUrl" type="text" autocomplete="off"></span>
+            </div>
+            <div class="hint" id="baseUrlNote"></div>
+            <div class="field">
+                <label id="lblApiKey">API Key</label>
+                <!-- Native password masking: AUI 1.2.7 renders type="password" as '*' while keeping the
+                     real value in the control, so focusing/selecting never leaks plaintext and edits save directly. -->
+                <span class="ctl"><input id="apiKey" type="password" autocomplete="off" maxlength="2048"></span>
+                <button class="btn link-btn" id="keyEye" type="button">显示</button>
+                <button class="btn" id="testConnection" type="button">测试连接</button>
+                <button class="btn link-btn" id="keyGuideLink" type="button">怎么获取？</button>
+            </div>
+            <div class="sep" id="chatSep1"></div>
+            <!-- The selected model's two numbers. Hidden since the per-model editors (expand a row) took
+                 their place; kept for the code that still fills them. -->
+            <div class="field" id="selectedModelFields">
+                <label id="lblModelContext">模型上下文</label>
+                <span class="ctl"><input id="modelContext" type="text" autocomplete="off"></span>
+                <label id="lblModelMaxTokens">最大输出</label>
+                <span class="ctl"><input id="modelMaxTokens" type="text" autocomplete="off"></span>
+            </div>
+            <div class="hint" id="modelContextNote"></div>
+            <div class="hint" id="modelMaxTokensNote"></div>
+            <div class="models-head">
+                <span class="star-sec"><span class="star-mark"></span><span id="secModels">模型</span><span class="hint sec-tag" id="modelCount"></span></span>
+                <span class="bar-spacer"></span>
+                <div class="switch-field">
+                    <button class="switch" id="toolsOnlySwitch" type="button"><span class="knob"></span></button>
+                    <span class="switch-label" id="toolsOnlyLabel">只看支持工具调用的</span>
+                    <span class="ctl seg-source"><input id="toolsOnly" type="checkbox"></span>
+                </div>
+                <button class="btn" id="fetch" type="button">拉取模型</button>
+            </div>
+            <div class="hint" id="modelNote"></div>
+            <!-- The model list. Every kept model is a row, so the whole set is visible at once and
+                 one can be added or removed by hand; the dropdown it replaces could only offer what
+                 a fetch had returned. -->
+            <div class="models" id="models"></div>
+            <div class="add-model-row">
+                <span class="ctl"><input id="newModel" type="text" autocomplete="off" placeholder="模型 ID"></span>
+                <button class="btn" id="addModel" type="button">添加</button>
+            </div>
+            <div class="meta" id="modelMeta"></div>
+            <div class="err" id="error"></div>
+            <div class="remove-row">
+                <button class="btn danger" id="remove" type="button">删除这个来源</button>
+                <span class="hint" id="removeNote">会同时删除它的 API Key 和模型列表</span>
+            </div>
+            <!-- No keyNote. It explained where the key is stored and that it is not logged - which is
+                 an implementation detail, not something the player has to know to use the field. -->
+        </div>
+        <!-- ---- 音频 ---- Opus reference: a section list on the left (diamond, name, one-line summary; the
+             chosen one painted inline), one section at a time on the right. Every field wrapper keeps its id:
+             showAudioSection and setAdapterFields toggle them. Switches and the input-mode segments are
+             buttons over the hidden checkboxes applyAudio reads; the form autosaves after 500 ms. -->
+        <div class="side audio-side" id="audioSide" style="display:none">
+            <span class="audio-side-head" id="audioSideHead">音频</span>
+            <div class="audio-nav" id="audioNav">
+                <button class="btn" id="audioNavInput" type="button" aria-pressed="true"><span class="star-mark"></span><span class="nav-text"><span class="nav-label" id="audioNavInputLabel">语音输入</span><small id="audioNavInputSummary"></small></span></button>
+                <button class="btn" id="audioNavAsr" type="button" aria-pressed="false"><span class="star-mark"></span><span class="nav-text"><span class="nav-label" id="audioNavAsrLabel">语音识别</span><small id="audioNavAsrSummary"></small></span></button>
+                <button class="btn" id="audioNavTts" type="button" aria-pressed="false"><span class="star-mark"></span><span class="nav-text"><span class="nav-label" id="audioNavTtsLabel">语音合成</span><small id="audioNavTtsSummary"></small></span></button>
+            </div>
+            <span class="side-spacer"></span>
+            <div class="hint pro-file-note" id="audioSideNote"></div>
+        </div>
+        <div class="detail audio-detail" id="audioDetail" style="display:none">
+            <!-- 语音输入 -->
+            <div class="audio-sec-head" id="inputHead">
+                <span class="star-sec"><span class="star-mark"></span><span id="inputHeadLabel">语音输入</span></span>
+                <span class="bar-spacer"></span>
+                <button class="btn link-btn" id="audioReset" type="button">恢复默认参数</button>
+            </div>
+            <div class="audio-row" id="inputModeRow">
+                <div class="seg" id="listenAlwaysOnField"><button class="btn seg-btn" id="inputModePtt" type="button">按键说话</button><button class="btn seg-btn" id="inputModeOpen" type="button">麦克风常开</button><span class="ctl seg-source"><input id="listenAlwaysOn" type="checkbox"></span></div>
+                <div class="switch-field" id="voiceEnabledField">
+                    <button class="switch" id="voiceEnabledSwitch" type="button"><span class="knob"></span></button>
+                    <span class="switch-label" id="lblVoiceEnabled">语音循环</span>
+                    <span class="ctl seg-source"><input id="voiceEnabled" type="checkbox"></span>
+                </div>
+            </div>
+            <span class="hint" id="inputModeNote"></span>
+            <div class="meter-box" id="micBox">
+                <div class="meter-head" id="micTestField">
+                    <span class="meter-title" id="lblMicTest">测试麦克风</span>
+                    <span class="hint meter-help" id="micTestHelp"></span>
+                    <button class="btn" id="micTest" type="button">开始测试</button>
+                </div>
+                <div class="meter-wrap" id="micMeterField">
+                    <span class="meter-th-label" id="micMeterLabel">阈值</span>
+                    <span class="meter-track"><span class="meter-level" id="micMeter" style="display:block"></span></span>
+                    <span class="meter-th" id="micThreshold"></span>
+                </div>
+                <div class="hint" id="micMeterStatus"></div>
+            </div>
+            <div class="audio-row" id="micSensRow">
+                <span class="switch-label" id="lblMicSens">灵敏度预设</span>
+                <div class="seg" id="micSensSeg">
+                    <button class="btn seg-btn" id="micSensQuiet" type="button">安静环境</button>
+                    <button class="btn seg-btn" id="micSensNormal" type="button">常规</button>
+                    <button class="btn seg-btn" id="micSensNoisy" type="button">嘈杂 / 机械键盘</button>
+                </div>
+            </div>
+            <div class="params" id="inputParams">
+                <div class="param" id="energyField">
+                    <label id="lblEnergy">触发阈值</label>
+                    <span class="ctl unit-in"><input id="energyThreshold" type="text" inputmode="numeric" autocomplete="off"><span class="unit">RMS</span></span>
+                    <span class="hint" id="energyHelp"></span>
+                </div>
+                <div class="param" id="silenceField">
+                    <label id="lblSilenceMs">说完判定</label>
+                    <span class="ctl unit-in"><input id="silenceMs" type="text" inputmode="numeric" autocomplete="off"><span class="unit">ms</span></span>
+                    <span class="hint" id="silenceHelp"></span>
+                </div>
+                <div class="param" id="minSpeechField">
+                    <label id="lblMinSpeechMs">最短语音</label>
+                    <span class="ctl unit-in"><input id="minSpeechMs" type="text" inputmode="numeric" autocomplete="off"><span class="unit">ms</span></span>
+                    <span class="hint" id="minSpeechHelp"></span>
+                </div>
+                <div class="param" id="preRollField">
+                    <label id="lblPreRollMs">起始缓冲</label>
+                    <span class="ctl unit-in"><input id="preRollMs" type="text" inputmode="numeric" autocomplete="off"><span class="unit">ms</span></span>
+                    <span class="hint" id="preRollHelp"></span>
+                </div>
+                <div class="param" id="micSecondsField">
+                    <label id="lblMicSeconds">单段最长</label>
+                    <span class="ctl unit-in"><input id="micSeconds" type="text" inputmode="numeric" autocomplete="off"><span class="unit" id="micSecondsUnit">秒</span></span>
+                    <span class="hint" id="micSecondsHelp"></span>
+                </div>
+            </div>
+
+            <!-- 语音识别 -->
+            <div class="audio-sec-head" id="asrHead">
+                <span class="star-sec"><span class="star-mark"></span><span id="asrHeadLabel">语音识别</span><span class="hint sec-tag">ASR</span></span>
+            </div>
+            <div class="field" id="asrPresetField">
+                <label id="lblAsrPreset">常用服务</label>
+                <span class="ctl"><select id="asrPreset"></select></span>
+            </div>
+            <div class="hint adapter-note" id="asrPresetNote"></div>
+            <div class="field" id="asrBaseUrlField">
+                <label id="lblAsrBaseUrl">Base URL</label>
+                <span class="ctl"><input id="asrBaseUrl" type="text" autocomplete="off" placeholder="https://api.siliconflow.cn/v1"></span>
+            </div>
+            <div class="field" id="asrApiKeyField">
+                <label id="lblAsrApiKey">API Key</label>
+                <span class="ctl"><input id="asrApiKey" type="password" autocomplete="off" maxlength="2048"></span>
+                <button class="btn link-btn" id="asrKeyEye" type="button">显示</button>
+                <button class="btn link-btn" id="asrReuseKey" type="button">复用合成 Key</button>
+            </div>
+            <div class="field" id="asrModelField">
+                <label id="lblAsrModel">模型</label>
+                <span class="ctl"><input id="asrModel" type="text" autocomplete="off" placeholder="FunAudioLLM/SenseVoiceSmall"></span>
+                <button class="btn" id="asrFetch" type="button">拉取模型</button>
+            </div>
+            <div class="field" id="asrModelPickerField">
+                <label id="lblAsrModelPicker">候选</label>
+                <span class="ctl"><select id="asrModelPicker"></select></span>
+            </div>
+            <div class="field" id="asrLanguageField">
+                <label id="lblAsrLanguage">语言提示</label>
+                <span class="ctl"><input id="asrLanguage" type="text" autocomplete="off"></span>
+            </div>
+            <div class="preview-row" id="asrTestRow">
+                <button class="btn primary" id="asrTest" type="button">录 3 秒测试识别</button>
+                <span class="hint" id="asrTestStatus"></span>
+            </div>
+
+            <!-- 语音合成 -->
+            <div class="audio-sec-head" id="ttsHead">
+                <span class="star-sec"><span class="star-mark"></span><span id="ttsHeadLabel">语音合成</span><span class="hint sec-tag">TTS</span></span>
+                <span class="bar-spacer"></span>
+                <div class="switch-field" id="ttsEnabledField">
+                    <button class="switch" id="ttsEnabledSwitch" type="button"><span class="knob"></span></button>
+                    <span class="switch-label" id="lblTtsEnabled">让她把回复读出来</span>
+                    <span class="ctl seg-source"><input id="ttsEnabled" type="checkbox"></span>
+                </div>
+            </div>
+            <div class="field" id="ttsAdapterField">
+                <label id="lblTtsAdapter">接口风格</label>
+                <span class="ctl"><select id="ttsAdapter"></select></span>
+            </div>
+            <div class="hint adapter-note" id="adapterNote"></div>
+            <div class="field" id="ttsBaseUrlField">
+                <label id="lblTtsBaseUrl">Base URL</label>
+                <span class="ctl"><input id="ttsBaseUrl" type="text" autocomplete="off"></span>
+            </div>
+            <div class="field" id="ttsApiKeyField">
+                <label id="lblTtsApiKey">API Key</label>
+                <span class="ctl"><input id="ttsApiKey" type="password" autocomplete="off" maxlength="2048"></span>
+                <button class="btn link-btn" id="ttsKeyEye" type="button">显示</button>
+                <button class="btn link-btn" id="ttsReuseKey" type="button">复用识别 Key</button>
+            </div>
+            <div class="field" id="ttsModelField">
+                <label id="lblTtsModel">模型</label>
+                <span class="ctl"><input id="ttsModel" type="text" autocomplete="off"></span>
+                <button class="btn" id="ttsFetch" type="button">拉取模型</button>
+            </div>
+            <div class="field" id="ttsModelPickerField">
+                <label id="lblTtsModelPicker">候选</label>
+                <span class="ctl"><select id="ttsModelPicker"></select></span>
+            </div>
+            <div class="field" id="ttsVoiceField">
+                <label id="lblTtsVoice">音色</label>
+                <span class="ctl"><input id="ttsVoice" type="text" autocomplete="off"></span>
+                <button class="btn" id="ttsVoices" type="button">拉取音色</button>
+            </div>
+            <div class="field" id="voicePickerField">
+                <label id="lblVoicePicker">候选音色</label>
+                <span class="ctl"><select id="voicePicker"></select></span>
+            </div>
+            <div class="field" id="ttsControlField">
+                <label id="lblTtsControl">控制指令</label>
+                <span class="ctl"><input id="ttsControl" type="text" autocomplete="off"></span>
+            </div>
+            <div class="field" id="ttsFormatField">
+                <label id="lblTtsFormat">格式</label>
+                <span class="ctl"><select id="ttsFormat"></select></span>
+            </div>
+            <div class="field" id="ttsVolumeField">
+                <label id="lblTtsVolume">音量</label>
+                <span class="ctl unit-in"><input id="ttsVolume" type="text" autocomplete="off"><span class="unit">0–1</span></span>
+            </div>
+            <div class="ref-box" id="refBox">
+                <span class="ref-title" id="refHead">参考音频（克隆音色）</span>
+                <span class="hint" id="refHelp"></span>
+                <span class="ref-default" id="refPersonaNote"><span class="star-mark"></span><span id="refPersonaNoteText">音频文件和它的文字留空时，自动使用当前人格自带的参考音频。</span></span>
+                <div class="field" id="ttsRefPathField">
+                    <label id="lblRefPath">音频文件</label>
+                    <span class="ctl"><input id="ttsRefPath" type="text" autocomplete="off"></span>
+                    <button class="btn" id="refBrowse" type="button">选择文件</button>
+                </div>
+                <div class="field" id="ttsRefTextField">
+                    <label id="lblRefText">它的文字</label>
+                    <span class="ctl"><input id="ttsRefText" type="text" autocomplete="off"></span>
+                </div>
+                <div class="field" id="ttsCloneNameField">
+                    <label id="lblCloneName">音色名</label>
+                    <span class="ctl"><input id="ttsCloneName" type="text" autocomplete="off"></span>
+                </div>
+                <div class="row" id="cloneRow">
+                    <button class="btn" id="ttsClone" type="button">上传并克隆</button>
+                </div>
+            </div>
+            <div class="preview-row" id="ttsPreviewRow">
+                <input id="ttsPreviewText" type="text" autocomplete="off" placeholder="输入一句话试听">
+                <button class="btn primary" id="ttsTest" type="button">试听</button>
+                <button class="btn" id="ttsStop" type="button">停止</button>
+            </div>
+            <div class="hint" id="ttsPreviewStatus"></div>
+            <div class="row" id="audioBtnRow"><button class="btn primary" id="audioSave" type="button">保存</button></div>
+            <div class="err" id="audioError"></div>
+        </div>
+            <!-- ---- 主动对话 ---- The ids are pro-prefixed because this markup shares a document with
+                 the chat and audio forms, which already own generic names like "enabled" and "save": a
+                 duplicate id would make getElementById return whichever came first. -->
+            <!-- ---- 主动对话 ---- Opus reference: the side shows what she will do and why (state card, the
+                 persona's gates, what she is waiting for, the cooldown) and the try-now button; the detail
+                 holds the switches. Switches are buttons painted inline by AisysSettingsUi.paintProactive;
+                 the hidden checkboxes behind them stay the values AisysProactiveUi.apply reads. Saved by the
+                 shared 500 ms autosave. -->
+            <div class="side pro-side" id="proSide" style="display:none">
+                <div class="pro-card" id="proStateCard">
+                    <span class="pro-card-title"><span class="star-mark"></span><span id="proStateTitle">会在合适的时候开口</span></span>
+                    <span class="hint" id="proStateText"></span>
+                </div>
+                <span class="pro-side-head" id="proHead">开口条件</span>
+                <div class="pro-gates" id="proPersonaReadout"></div>
+                <div class="pro-now">
+                    <span class="pro-now-label" id="proNowLabel">她现在</span>
+                    <span class="pro-now-text" id="proReasonReadout"></span>
+                </div>
+                <span class="hint" id="proCountdownText"></span>
+                <div class="meter-track"><div class="meter-level" id="proCountdownBar"></div></div>
+                <button class="btn pro-try" id="proTryNow" type="button">立刻试一次</button>
+                <span class="hint" id="proTryNote"></span>
+                <span class="side-spacer"></span>
+                <div class="hint pro-file-note" id="proFileNote"></div>
+            </div>
+            <div class="detail pro-only" id="proOnly" style="display:none">
+                <div class="pro-title-row">
+                    <span class="iface-title" id="proTitle">主动对话</span>
+                    <span class="bar-spacer"></span>
+                    <button class="switch" id="proEnabledSwitch" type="button"><span class="knob"></span></button>
+                    <span class="pro-switch-label" id="proEnabledLabel">允许她主动开口</span>
+                    <span class="ctl seg-source"><input id="proEnabled" type="checkbox"></span>
+                </div>
+
+                <span class="star-sec"><span class="star-mark"></span><span id="proRhythmHead">节奏</span></span>
+                <div class="pro-field">
+                    <label id="lblProMinInterval">最短间隔</label>
+                    <span class="ctl unit-ctl"><input id="proMinInterval" type="text" inputmode="numeric" autocomplete="off"><span class="unit" id="proMinIntervalUnit">秒</span></span>
+                    <span class="hint" id="proMinIntervalNote"></span>
+                </div>
+
+                <span class="star-sec"><span class="star-mark"></span><span id="proTriggersHead">什么时候可以开口</span><span class="hint pro-count" id="proTriggerCount"></span></span>
+                <div class="pro-trig" id="proTrigJournalCard">
+                    <div class="pro-trig-row">
+                        <div class="pro-trig-text"><span class="pro-trig-title" id="lblProTrigJournal">记录里有大事</span><span class="hint" id="proTrigJournalSub"></span></div>
+                        <button class="switch" id="proTrigJournalSwitch" type="button"><span class="knob"></span></button>
+                        <span class="ctl seg-source"><input id="proTrigJournal" type="checkbox"></span>
+                    </div>
+                </div>
+                <div class="pro-trig" id="proTrigSilenceCard">
+                    <div class="pro-trig-row">
+                        <div class="pro-trig-text"><span class="pro-trig-title" id="lblProTrigSilence">你沉默太久</span><span class="hint" id="proTrigSilenceSub"></span></div>
+                        <button class="switch" id="proTrigSilenceSwitch" type="button"><span class="knob"></span></button>
+                        <span class="ctl seg-source"><input id="proTrigSilence" type="checkbox"></span>
+                    </div>
+                    <div class="pro-field pro-trig-sub" id="proSilenceGroup">
+                        <label id="lblProSilence">沉默多久算太久</label>
+                        <span class="ctl unit-ctl"><input id="proSilenceSeconds" type="text" inputmode="numeric" autocomplete="off"><span class="unit" id="proSilenceUnit">秒</span></span>
+                        <span class="hint" id="proSilenceNote"></span>
+                    </div>
+                </div>
+                <div class="pro-trig" id="proTrigBackCard">
+                    <div class="pro-trig-row">
+                        <div class="pro-trig-text"><span class="pro-trig-title" id="lblProTrigBack">你回到这个世界</span><span class="hint" id="proTrigBackSub"></span></div>
+                        <button class="switch" id="proTrigBackSwitch" type="button"><span class="knob"></span></button>
+                        <span class="ctl seg-source"><input id="proTrigBack" type="checkbox"></span>
+                    </div>
+                </div>
+                <div class="pro-trig" id="proTrigEnvironmentCard">
+                    <div class="pro-trig-row">
+                        <div class="pro-trig-text"><span class="pro-trig-title" id="lblProTrigEnvironment">环境变化</span><span class="hint" id="proTrigEnvironmentSub"></span></div>
+                        <button class="switch" id="proTrigEnvironmentSwitch" type="button"><span class="knob"></span></button>
+                        <span class="ctl seg-source"><input id="proTrigEnvironment" type="checkbox"></span>
+                    </div>
+                    <div class="pro-field pro-trig-sub" id="proEnvGroup">
+                        <label id="lblProEnvCooldown">同类变化的冷却</label>
+                        <span class="ctl unit-ctl"><input id="proEnvCooldown" type="text" inputmode="numeric" autocomplete="off"><span class="unit" id="proEnvUnit">秒</span></span>
+                        <span class="hint" id="proEnvNote"></span>
+                    </div>
+                </div>
+                <div class="pro-trig" id="proTrigFirstCard">
+                    <div class="pro-trig-row">
+                        <div class="pro-trig-text"><span class="pro-trig-title" id="lblProTrigFirst">每个档位的第一次见面</span><span class="hint" id="proTrigFirstSub"></span></div>
+                        <button class="switch" id="proTrigFirstSwitch" type="button"><span class="knob"></span></button>
+                        <span class="ctl seg-source"><input id="proTrigFirstMeeting" type="checkbox"></span>
+                    </div>
+                </div>
+
+                <button class="btn pro-prompt-toggle" id="proPromptToggle" type="button" aria-expanded="false"><span class="chev" id="proPromptChev"></span><span id="proPromptLabel">她开口时遵循的规则（来自人格设定，不在这里修改）</span></button>
+                <div class="readout pro-prompt-readout" id="proPromptReadout" style="display:none"></div>
+                <button class="btn primary" id="proSave" type="button">保存</button>
+            </div>
+
+            <!-- ---- 界面 ---- Left sidebar: layout controls, dock side, compact schematic preview and
+                 key hints. Right main pane: spacious Opus cards with pill toggle switches (backed by hidden
+                 checkboxes in .seg-source so form commit and DOM contracts stay single-source). -->
+            <div class="detail hud-stage" id="hudStage" style="display:none">
+                <div class="iface-side-card">
+                    <span class="iface-side-head" id="lblIfaceLayout">任务小窗与通知小窗</span>
+                    <div class="row"><button class="btn primary" id="ifaceEditLayout" type="button">在游戏里调整布局</button><button class="btn" id="ifaceResetLayout" type="button">恢复默认布局</button></div>
+                    <span class="hint" id="ifaceLayoutNote"></span>
+                    <div class="sep"></div>
+                    <span class="iface-side-head" id="lblIfacePinSide">小窗位置</span>
+                    <div class="seg" id="ifacePinSeg"><button class="btn seg-btn" id="ifacePinLeft" type="button">左侧</button><button class="btn seg-btn" id="ifacePinRight" type="button">右侧</button></div>
+                    <select id="ifacePinSide" class="seg-source"></select>
+                    <span class="hint" id="ifacePinNote"></span>
+                    <div class="sep"></div>
+                    <span class="iface-side-head" id="lblIfaceUiScale">界面缩放</span>
+                    <div class="seg iface-scale-seg" id="ifaceUiScaleSeg"><button class="btn seg-btn" id="ifaceScaleSmall" type="button">85%</button><button class="btn seg-btn" id="ifaceScaleAuto" type="button">自动</button><button class="btn seg-btn" id="ifaceScaleLarge" type="button">115%</button><button class="btn seg-btn" id="ifaceScaleXLarge" type="button">130%</button></div>
+                    <select id="ifaceUiScale" class="seg-source"></select>
+                    <span class="hint" id="ifaceUiScaleNote"></span>
+                </div>
+                <div class="iface-side-card iface-preview-card">
+                    <div class="hud-preview" id="hudPreview">
+                        <span class="mock-ground"></span>
+                        <span class="mock-cross">+</span>
+                        <span class="mock-hotbar"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+                        <img id="hudPreviewPortrait" alt="">
+                        <span class="bubble" id="hudPreviewBubble"></span>
+                        <span id="hudPreviewTimer"></span>
+                        <span class="hud-preview-pin" id="hudPreviewPin"></span>
+                    </div>
+                    <div class="stage-foot">
+                        <span class="hint hud-preview-caption" id="hudPreviewCaption"></span>
+                        <button class="btn" id="hudReplay" type="button">重播</button>
+                    </div>
+                </div>
+                <div class="iface-keys hint" id="ifaceNote"></div>
+            </div>
+            <div class="detail iface-only" id="ifaceOnly" style="display:none">
+                <span class="iface-title" id="ifaceHead">界面</span>
+                <span class="hint iface-intro" id="ifaceIntro"></span>
+
+                <!-- Retired with the subtitle strip and corner bubble (docs/DESIGN_HUD_TRACKER.html): kept in the
+                     markup so the form's fields still commit, always hidden by paintInterfaceChoices. -->
+                <div class="iface-sec" id="ifaceModeGroup" style="display:none">
+                    <span class="iface-label" id="lblIfaceMode">回复显示方式</span>
+                    <div class="seg" id="ifaceModeSeg"><button class="btn seg-btn" id="ifaceModeSubtitle" type="button">字幕条</button><button class="btn seg-btn" id="ifaceModeBubble" type="button">角落气泡</button></div>
+                    <select id="ifaceMode" class="seg-source"></select>
+                    <span class="hint" id="ifaceModeNote"></span>
+                </div>
+
+                <div class="iface-sec" id="ifaceSpeedGroup" style="display:none">
+                    <span class="iface-label" id="lblIfaceSpeed">阅读速度</span>
+                    <div class="stepper"><button class="btn step-btn" id="ifaceSpeedDown" type="button">−</button><input id="ifaceSpeed" type="text" inputmode="numeric" autocomplete="off"><button class="btn step-btn" id="ifaceSpeedUp" type="button">+</button><span class="unit" id="ifaceSpeedUnit">字／秒</span></div>
+                    <span class="hint" id="ifaceSpeedNote"></span>
+                </div>
+
+                <span class="star-sec iface-star-first"><span class="star-mark"></span><span id="lblIfaceDialogue">对话</span></span>
+                <div class="iface-card" id="ifaceDialogueCard">
+                    <div class="iface-toggle-row">
+                        <label class="iface-toggle-label" id="lblComposer">启用快捷聊天框（聊天栏 @ 补全打开）</label>
+                        <button class="switch" id="ifaceComposerSwitch" type="button"><span class="knob"></span></button>
+                        <span class="ctl seg-source"><input id="ifaceComposer" type="checkbox"></span>
+                    </div>
+                    <div class="iface-inline-field">
+                        <label id="lblIfaceSpeakLimit">每轮最多开口</label>
+                        <span class="ctl unit-ctl"><input id="ifaceSpeakLimit" type="text" autocomplete="off"><span class="unit" id="ifaceSpeakUnit">次</span></span>
+                    </div>
+                    <span class="hint" id="ifaceSpeakNote"></span>
+                </div>
+
+                <!-- The HUD notice dock and floating message box (docs/DESIGN_HUD_NOTICE_DOCK.html,
+                     docs/DESIGN_HUD_COMPOSER.html). Switches drive the hidden checkboxes in .seg-source. -->
+                <span class="star-sec"><span class="star-mark"></span><span id="lblIfaceNotice">通知小窗</span></span>
+                <div class="iface-card" id="ifaceNoticeGroup">
+                    <div class="iface-toggle-row iface-master-row">
+                        <label class="iface-toggle-label iface-master-label" id="lblNoticeDock">显示通知小窗</label>
+                        <button class="switch" id="ifaceNoticeDockSwitch" type="button"><span class="knob"></span></button>
+                        <span class="ctl seg-source"><input id="ifaceNoticeDock" type="checkbox"></span>
+                    </div>
+                    <div class="iface-notice-subs" id="ifaceNoticeSubs">
+                        <div class="iface-toggle-row">
+                            <label class="iface-toggle-label" id="lblNoticeCards">新知识卡</label>
+                            <button class="switch" id="ifaceNoticeCardsSwitch" type="button"><span class="knob"></span></button>
+                            <span class="ctl seg-source"><input id="ifaceNoticeCards" type="checkbox"></span>
+                        </div>
+                        <div class="iface-toggle-row">
+                            <label class="iface-toggle-label" id="lblNoticeQuests">任务完成</label>
+                            <button class="switch" id="ifaceNoticeQuestsSwitch" type="button"><span class="knob"></span></button>
+                            <span class="ctl seg-source"><input id="ifaceNoticeQuests" type="checkbox"></span>
+                        </div>
+                        <div class="iface-toggle-row">
+                            <label class="iface-toggle-label" id="lblNoticeGoals">目标达成</label>
+                            <button class="switch" id="ifaceNoticeGoalsSwitch" type="button"><span class="knob"></span></button>
+                            <span class="ctl seg-source"><input id="ifaceNoticeGoals" type="checkbox"></span>
+                        </div>
+                        <div class="iface-toggle-row">
+                            <label class="iface-toggle-label" id="lblNoticeUnlocks">解锁新目标单独成条</label>
+                            <button class="switch" id="ifaceNoticeUnlocksSwitch" type="button"><span class="knob"></span></button>
+                            <span class="ctl seg-source"><input id="ifaceNoticeUnlocks" type="checkbox"></span>
+                        </div>
+                        <div class="iface-toggle-row">
+                            <label class="iface-toggle-label" id="lblNoticeWarnings">奖励问题</label>
+                            <button class="switch" id="ifaceNoticeWarningsSwitch" type="button"><span class="knob"></span></button>
+                            <span class="ctl seg-source"><input id="ifaceNoticeWarnings" type="checkbox"></span>
+                        </div>
+                        <div class="iface-toggle-row">
+                            <label class="iface-toggle-label" id="lblNoticeAnimate">播放提示动画</label>
+                            <button class="switch" id="ifaceNoticeAnimateSwitch" type="button"><span class="knob"></span></button>
+                            <span class="ctl seg-source"><input id="ifaceNoticeAnimate" type="checkbox"></span>
+                        </div>
+                        <div class="iface-toggle-row">
+                            <label class="iface-toggle-label" id="lblNoticeAlsoChat">同时写入聊天栏</label>
+                            <button class="switch" id="ifaceNoticeAlsoChatSwitch" type="button"><span class="knob"></span></button>
+                            <span class="ctl seg-source"><input id="ifaceNoticeAlsoChat" type="checkbox"></span>
+                        </div>
+                    </div>
+                    <span class="hint" id="ifaceNoticeNote"></span>
+                </div>
+
+                <!-- Only meaningful for the corner bubble; shown when that presentation is chosen. -->
+                <div class="iface-sec iface-bubble" id="ifaceBubbleGroup">
+                    <span class="iface-label" id="ifaceBubbleHead">角落气泡</span>
+                    <div class="field">
+                        <label id="lblIfaceCorner">屏幕角落</label>
+                        <span class="ctl"><select id="ifaceCorner"></select></span>
+                    </div>
+                    <div class="field">
+                        <label id="lblIfaceSize">立绘大小</label>
+                        <span class="ctl unit-ctl"><input id="ifaceSize" type="text" autocomplete="off"><span class="unit">px</span></span>
+                    </div>
+                    <div class="field">
+                        <label id="lblIfaceBubble">气泡停留</label>
+                        <span class="ctl unit-ctl"><input id="ifaceBubbleSeconds" type="text" autocomplete="off"><span class="unit" id="ifaceBubbleUnit">秒</span></span>
+                    </div>
+                    <div class="field">
+                        <label id="lblIfaceStay">一直保留到下一条回复</label>
+                        <span class="ctl"><input id="ifaceStayUntilNext" type="checkbox"></span>
+                    </div>
+                    <div class="field">
+                        <label id="lblIfacePreview">预览字数</label>
+                        <span class="ctl unit-ctl"><input id="ifacePreviewChars" type="text" autocomplete="off"><span class="unit" id="ifacePreviewUnit">字</span></span>
+                    </div>
+                </div>
+
+                <button class="btn primary" id="ifaceSave" type="button">保存</button>
+            </div>
+    </div>
+    <div class="activation-footer" id="activationFooter" style="display:none">
+        <div class="hint" id="activationNote"></div>
+        <button class="btn primary" id="activationContinue" type="button">验证 API，继续选择人格</button>
+        <button class="btn link-btn" id="keyGuide" type="button">没有密钥？看申请教程</button>
+        <div class="hint" id="activationStatus"></div>
+    </div>
+</div>
+</body>
+</html>

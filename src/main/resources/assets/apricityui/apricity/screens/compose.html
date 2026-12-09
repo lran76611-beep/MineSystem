@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html class="theme-dark native-sky">
+<head>
+    <meta charset="utf-8">
+    <meta name="aui-viewport" content="mode=gui,zoom=1,min-zoom=0.25,max-zoom=4,user-scalable=false">
+    <meta name="aui-mouse-events" content="intercept">
+    <title>MineSystem — Compose</title>
+    <link rel="stylesheet" href="/aisys/tokens.css">
+    <link rel="stylesheet" href="/aisys/references.css">
+    <style>
+        /* The HUD's floating message box, as a page (HudComposeScreen; design: docs/DESIGN_HUD_COMPOSER.html).
+           Drawn over the running world in the place the HUD's own box occupies; no full-page sheets
+           (ui.css / amber.css) so the world shows through, with Day/Night tokens defined locally. */
+        :root, html.theme-light {
+            --ink: #2F2B33; --ink-soft: #76748A; --line: #D5D4E0; --silver: #E7E6EE;
+            --sky-ink: #6F8FBF; --amber: #D9A441; --amber-soft: #F5E6C4; --paper: #FCFBFA;
+            --glass: rgba(252, 251, 250, 0.92); --oxblood: #8E2F3A; --silver-2: rgba(236, 241, 248, 0.92);
+            --cmp-surface: linear-gradient(180deg, rgba(254, 251, 246, 0.98) 0%, rgba(245, 239, 228, 0.96) 100%);
+            --cmp-border: rgba(196, 138, 36, 0.54);
+            --cmp-shadow: 0 12px 28px rgba(45, 36, 22, 0.16), 0 0 8px rgba(196, 138, 36, 0.18);
+            --cmp-add-bg: rgba(196, 138, 36, 0.12);
+            --cmp-add-bg-hover: rgba(196, 138, 36, 0.22);
+            --cmp-add-border: rgba(196, 138, 36, 0.36);
+            --cmp-add-ink: #9A681C;
+            --cmp-send-bg: linear-gradient(180deg, #D9A03B 0%, #B87D1E 100%);
+            --cmp-send-ink: #FCFBFA;
+            --cmp-send-border: rgba(154, 104, 28, 0.68);
+            --cmp-hist-bg: rgba(252, 249, 242, 0.88);
+            --cmp-hist-border: rgba(196, 138, 36, 0.24);
+            --cmp-who-user: #3B6298;
+            --cmp-who-ai: #9A681C;
+            --cmp-meta-bg: rgba(196, 138, 36, 0.08);
+            --cmp-ref-bg: rgba(196, 138, 36, 0.12);
+            --cmp-ref-border: rgba(196, 138, 36, 0.28);
+        }
+        html.theme-dark {
+            --ink: #ECEEF6; --ink-soft: #A3AAC2; --line: #3F4862; --silver: #323A50;
+            --sky-ink: #9DB8E6; --amber: #D9A441; --amber-soft: #4A3D24; --paper: #242A3C;
+            --glass: rgba(36, 42, 60, 0.90); --oxblood: #E58C97; --silver-2: rgba(40, 47, 68, 0.92);
+            --cmp-surface: linear-gradient(180deg, rgba(36, 42, 60, 0.96) 0%, rgba(24, 28, 46, 0.94) 100%);
+            --cmp-border: rgba(232, 182, 90, 0.56);
+            --cmp-shadow: 0 12px 30px rgba(0, 0, 0, 0.42), 0 0 10px rgba(232, 182, 90, 0.22);
+            --cmp-add-bg: rgba(232, 182, 90, 0.12);
+            --cmp-add-bg-hover: rgba(232, 182, 90, 0.22);
+            --cmp-add-border: rgba(232, 182, 90, 0.36);
+            --cmp-add-ink: #F2D16B;
+            --cmp-send-bg: linear-gradient(180deg, #F0C46C 0%, #D9A441 100%);
+            --cmp-send-ink: #2F2B33;
+            --cmp-send-border: rgba(242, 209, 107, 0.72);
+            --cmp-hist-bg: rgba(16, 20, 32, 0.78);
+            --cmp-hist-border: rgba(232, 182, 90, 0.22);
+            --cmp-who-user: #9DB8E6;
+            --cmp-who-ai: #F2D16B;
+            --cmp-meta-bg: rgba(232, 182, 90, 0.08);
+            --cmp-ref-bg: rgba(232, 182, 90, 0.12);
+            --cmp-ref-border: rgba(232, 182, 90, 0.28);
+        }
+        html, body {
+            width: 100%; height: 100%; margin: 0; padding: 0; overflow: visible;
+            background: transparent; color: var(--ink); font-size: 9px;
+            font-family: "Microsoft YaHei", "Microsoft YaHei UI", "Noto Sans SC", sans-serif;
+        }
+        /* Placed (left, bottom, width, font-size) inline from Java in the bottom-left native MC chat zone. */
+        .compose-wrap {
+            position: fixed; left: 14px; bottom: 38px; width: min(46vw, 520px); box-sizing: border-box;
+            display: flex; flex-direction: column; gap: 6px; font-size: 9px;
+            transform-origin: 50% 100%;
+        }
+        .compose-wrap.is-closing {
+            animation: none;
+        }
+        .compose-history {
+            flex: 0 0 auto; width: 100%;
+            background: var(--cmp-hist-bg); border: 1px solid var(--cmp-hist-border);
+            border-radius: 10px; padding: 7px 10px; max-height: min(44vh, 290px);
+            overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column;
+            gap: 5px; box-sizing: border-box;
+        }
+        .qchat-row {
+            flex: 0 0 auto; width: 100%; box-sizing: border-box;
+            display: flex; flex-direction: column; align-items: flex-start; gap: 1px;
+            font-size: 1.05em; line-height: 1.48; padding: 2px 3px; border-radius: 5px;
+        }
+        .qchat-who { flex: 0 0 auto; font-size: 0.92em; line-height: 1.25; font-weight: 700; white-space: nowrap; }
+        .qchat-who.user { color: var(--cmp-who-user); }
+        .qchat-who.ai { color: var(--cmp-who-ai); }
+        .qchat-body { flex: 0 0 auto; width: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px; }
+        .qchat-text { flex: 0 0 auto; width: 100%; box-sizing: border-box; color: var(--ink); white-space: pre-wrap; word-break: break-all; line-height: 1.48; }
+        .qchat-meta-row {
+            flex: 0 0 auto; width: 100%; box-sizing: border-box;
+            display: flex; flex-direction: row; align-items: center; gap: 5px;
+            padding: 2px 6px; border-radius: 6px; font-size: 0.92em;
+            color: var(--ink-soft); background: var(--cmp-meta-bg);
+        }
+        .qchat-card-row {
+            flex: 0 0 auto; width: 100%; box-sizing: border-box;
+            display: flex; flex-direction: row; align-items: center; gap: 6px;
+            padding: 4px 8px; border-radius: 7px; font: inherit; font-size: 0.94em;
+            text-align: left; cursor: pointer;
+            color: var(--ink); background: var(--cmp-ref-bg); border: 1px solid var(--cmp-ref-border);
+            transition: transform var(--dur-hover, 180ms) var(--ease-gentle, cubic-bezier(0.22, 1, 0.36, 1));
+        }
+        .qchat-card-row:hover { transform: translateY(-1px); }
+        .qchat-card-row:active { transform: scale(0.985); }
+        .qchat-card-go { flex: 0 0 auto; font-size: 0.88em; font-weight: 600; color: var(--cmp-who-ai); white-space: nowrap; }
+        .qchat-meta-mark { flex: 0 0 auto; color: var(--cmp-who-ai); font-weight: 700; }
+        .qchat-meta-text { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .qchat-refs { display: flex; flex-direction: row; flex-wrap: wrap; gap: 4px; width: 100%; box-sizing: border-box; }
+        .qchat-ref-chip {
+            display: inline-flex; align-items: center; padding: 1px 5px; border-radius: 5px;
+            font-size: 0.88em; color: var(--ink-soft);
+            background: var(--cmp-ref-bg); border: 1px solid var(--cmp-ref-border);
+        }
+        .compose-wrap .reference-panel { height: 200px; }
+        .compose {
+            flex: 0 0 auto; width: 100%;
+            display: flex; flex-direction: column; gap: 4px; box-sizing: border-box;
+            padding: 0.48em 0.65em 0.48em 0.55em; border-radius: 12px;
+            background: var(--cmp-surface); border: 1px solid var(--cmp-border);
+            box-shadow: var(--cmp-shadow);
+        }
+        /* Bottom-aligned: a long draft grows the field upwards and the buttons stay on its last line. */
+        .compose-row { display: flex; flex-direction: row; align-items: flex-end; gap: 0.6em; width: 100%; box-sizing: border-box; }
+        .compose .reference-add {
+            position: relative; display: flex; align-items: center; justify-content: center; flex: 0 0 auto;
+            width: 1.9em; height: 1.9em; padding: 0; border-radius: 8px; box-sizing: border-box;
+            background: var(--cmp-add-bg); border: 1px solid var(--cmp-add-border); color: var(--cmp-add-ink);
+            transition: transform var(--dur-hover, 180ms) var(--ease-gentle, cubic-bezier(0.22, 1, 0.36, 1));
+        }
+        .compose .reference-add:hover { background: var(--cmp-add-bg-hover); transform: translateY(-1px); }
+        .compose .reference-add:active { transform: scale(0.985); transition-duration: var(--dur-press, 160ms); }
+        /* A vector plus: the two absolutely placed bars it replaced did not draw on this page. */
+        .compose .reference-add-icon { flex: 0 0 auto; display: block; width: 0.95em; height: 0.95em; pointer-events: none; }
+        .compose .input {
+            flex: 1 1 auto; min-width: 0; box-sizing: border-box; border: none; padding: 2px 2px 2px 3px; cursor: text;
+            background: transparent; color: var(--ink); font-family: inherit; font-size: 1em; line-height: 1.45;
+            resize: none; min-height: 14px; max-height: 6.4em; overflow-y: auto; overflow-x: hidden;
+        }
+        .compose .input::placeholder { color: var(--ink-soft); }
+        .compose-hint { flex: 0 0 auto; color: var(--ink-soft); font-size: 0.78em; }
+        .compose-send {
+            flex: 0 0 auto; height: 1.9em; padding: 0 0.9em; border-radius: 8px; box-sizing: border-box;
+            background: var(--cmp-send-bg); color: var(--cmp-send-ink); border: 1px solid var(--cmp-send-border);
+            font-weight: bold; font-size: 0.9em;
+            transition: transform var(--dur-hover, 180ms) var(--ease-gentle, cubic-bezier(0.22, 1, 0.36, 1));
+        }
+        .compose-send:hover { transform: translateY(-1px); }
+        .compose-send:active { transform: scale(0.985); transition-duration: var(--dur-press, 160ms); }
+        .compose-status { display: none; padding-left: 2.6em; color: var(--oxblood); font-size: 0.8em; }
+        html.motion-reduced .compose-wrap, html.motion-reduced .compose-wrap.is-closing,
+        html.motion-reduced .compose .reference-add, html.motion-reduced .compose-send {
+            animation: none; transition: none;
+        }
+    </style>
+</head>
+<body>
+<div class="compose-wrap" id="composeWrap">
+    <div class="compose-history" id="composeHistory" style="display:none"></div>
+    <!-- Same ids as the chat page's picker, so ChatReferenceUi drives it unchanged. -->
+    <div class="reference-panel" id="referencePanel" style="display:none">
+        <div class="ref-head">
+            <span class="ref-mark"></span>
+            <span class="ref-title" id="referenceTitle">引用到这条消息</span>
+            <span class="ref-count" id="referenceCount">0 / 8</span>
+            <span class="ref-head-gap"></span>
+            <button class="ref-close" id="referenceClose" type="button" aria-label="关闭引用面板"><span class="ref-close-glyph"><span class="ref-close-a"></span><span class="ref-close-b"></span></span></button>
+        </div>
+        <div class="ref-kinds" id="referenceKinds">
+            <button class="ref-kind" id="referenceKindItem" type="button" data-kind="item">物品</button>
+            <button class="ref-kind" id="referenceKindBlock" type="button" data-kind="block">方块</button>
+            <button class="ref-kind" id="referenceKindFluid" type="button" data-kind="fluid">流体</button>
+            <button class="ref-kind" id="referenceKindCard" type="button" data-kind="card">知识卡</button>
+            <button class="ref-kind" id="referenceKindQuest" type="button" data-kind="quest">任务</button>
+            <button class="ref-kind" id="referenceKindGoal" type="button" data-kind="goal">目标</button>
+            <select class="aisys-select ref-type-source" id="referenceType">
+                <option value="item">物品</option><option value="block">方块</option>
+                <option value="fluid">流体</option><option value="card">知识卡</option>
+                <option value="quest">任务</option><option value="goal">目标</option>
+            </select>
+        </div>
+        <textarea class="reference-search" id="referenceSearch" rows="1" placeholder="搜索物品名称或 ID…"></textarea>
+        <div class="ref-meta">
+            <span class="ref-engine" id="referenceEngine"></span>
+            <span class="ref-range" id="referenceRange"></span>
+        </div>
+        <div class="reference-results" id="referenceResults"></div>
+        <div class="ref-foot">
+            <button class="ref-page" id="referencePrevious" type="button">上一页</button>
+            <span class="ref-status" id="referenceStatus"></span>
+            <span class="ref-pages" id="referencePages"></span>
+            <button class="ref-page" id="referenceNext" type="button">下一页</button>
+        </div>
+    </div>
+    <div class="compose" id="composer">
+        <div class="reference-draft" id="referenceDraft" style="display:none"></div>
+        <div class="compose-row">
+            <button class="reference-add" id="referenceAdd" type="button" aria-label="添加引用"><svg class="reference-add-icon" viewBox="0 0 10 10" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M 5 1.5 L 5 8.5 M 1.5 5 L 8.5 5"></path></svg></button>
+            <textarea class="input" id="input" rows="1" placeholder=""></textarea>
+            <span class="compose-hint" id="composeHint"></span>
+            <button class="compose-send" id="composeSend" type="button"></button>
+        </div>
+        <div class="compose-status" id="composeStatus"></div>
+    </div>
+</div>
+</body>
+</html>

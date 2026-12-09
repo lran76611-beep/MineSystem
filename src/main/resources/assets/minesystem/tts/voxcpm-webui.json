@@ -1,0 +1,24 @@
+{
+  "id": "voxcpm-webui",
+  "name": "VoxCPM2 WebUI（本地 Gradio）",
+  "description": "官方 WebUI（models/voxcpm/启动VoxCPM-WebUI.bat，端口 8808）。控制指令=文生音色；参考音频+它的文字=极致克隆。采样参数在 constants 里：cfg 2.0 / dit_steps 8。",
+  "kind": "gradio",
+  "baseUrl": "http://127.0.0.1:8808",
+  "apiName": "generate",
+  "argCount": 10,
+  "args": {
+    "text": 0,
+    "control": 1,
+    "reference": 2,
+    "refTextToggle": 3,
+    "refText": 4
+  },
+  "constants": {
+    "5": 2.0,
+    "6": false,
+    "7": false,
+    "8": 8
+  },
+  "seedIndex": 9,
+  "timeoutSeconds": 300
+}

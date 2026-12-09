@@ -1,0 +1,408 @@
+/* Chat references - Opus Amber design (0.15.100).
+ *
+ * Three surfaces share one vocabulary: the picker card above the composer, the draft chips inside the
+ * composer, and the read-only reference list inside a sent bubble. Icons are the shared .reference-icon
+ * (native renderer, 16px); task and goal references have no registry icon and get a drawn
+ * .reference-mark instead, which is deliberately not a .reference-icon.
+ *
+ * Engine notes that shape this sheet:
+ *  - AUI wraps text only against an explicit width, so every multi-line label sits in a column with a
+ *    definite (percentage or calc) width; a label never relies on shrink-to-fit to wrap.
+ *  - Class changes are not recomputed, so selected / added / disabled looks are painted inline by
+ *    ChatReferenceUi; the classes here describe only the look a node is created with.
+ *  - Colours come from amber.css tokens so day and night follow the page theme.
+ */
+
+/* ---- picker card ----------------------------------------------------------------------------- */
+@keyframes aisys-unfold {
+    from { transform: translateY(10px) scale(0.985); }
+    to   { transform: translateY(0) scale(1); }
+}
+@keyframes aisys-settle {
+    from { transform: translateY(0) scale(1); }
+    to   { transform: translateY(6px) scale(0.98); }
+}
+@keyframes aisys-rise-sm {
+    from { transform: translateY(4px); }
+    to   { transform: translateY(0); }
+}
+
+.reference-panel {
+    display: flex;
+    flex-direction: column;
+    flex: 0 0 auto;
+    height: 214px;
+    min-height: 150px;
+    max-height: 58vh;
+    box-sizing: border-box;
+    gap: 5px;
+    padding: 8px 9px 7px 10px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-left: 2px solid var(--amber);
+    border-radius: 10px;
+    background-color: var(--paper);
+    color: var(--ink);
+    box-shadow: var(--aisys-shadow-paper, 0 2px 6px rgba(60, 80, 120, 0.10));
+    transform-origin: 50% 100%;
+}
+#referencePanel.open {
+    display: flex;
+    animation: aisys-unfold var(--dur-glide, 240ms) var(--ease-gentle, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+#referencePanel.is-closing {
+    animation: aisys-settle var(--dur-close, 190ms) var(--ease-settle, cubic-bezier(0.4, 0, 0.6, 1)) both;
+}
+.ref-head { display: flex; flex-direction: row; flex: 0 0 auto; align-items: center; gap: 6px; min-width: 0; }
+.ref-mark {
+    flex: 0 0 auto;
+    width: 6px;
+    height: 6px;
+    background: var(--amber);
+    transform: rotate(45deg);
+}
+.ref-title { flex: 0 0 auto; color: var(--ink); font-size: 10px; font-weight: 600; letter-spacing: 0.06em; }
+.ref-count {
+    flex: 0 0 auto;
+    padding: 1px 6px;
+    border-radius: 8px;
+    background: var(--silver);
+    color: var(--ink-soft);
+    font-size: 8px;
+}
+.ref-head-gap { flex: 1 1 0px; min-width: 0; }
+/* The x is two crossed bars centred by flex, like the composer's "+": a "×" text glyph is painted
+   from the box origin by AUI, so it sat high and left in the circle. */
+.reference-panel .ref-close {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 18px;
+    height: 18px;
+    min-width: 18px;
+    min-height: 18px;
+    max-height: 18px;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background-color: var(--silver);
+    color: var(--ink-soft);
+    font-size: 0;
+    line-height: 0;
+    transition: transform var(--dur-hover, 180ms) var(--ease-gentle, cubic-bezier(0.22, 1, 0.36, 1)),
+                background-color var(--dur-hover, 180ms) var(--ease-gentle, cubic-bezier(0.22, 1, 0.36, 1)),
+                color var(--dur-hover, 180ms) var(--ease-gentle, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.reference-panel .ref-close:hover { border-color: var(--sky-ink); background-color: var(--silver-2); transform: translateY(-1px); }
+.reference-panel .ref-close:active { transform: scale(0.985); transition-duration: var(--dur-press, 160ms); }
+.ref-close-glyph { position: relative; flex: 0 0 auto; display: block; width: 8px; height: 8px; pointer-events: none; }
+.ref-close-a,
+.ref-close-b {
+    position: absolute; left: -0.5px; top: 3.25px; display: block; width: 9px; height: 1.5px;
+    border-radius: 1px; background: var(--ink-soft); pointer-events: none;
+}
+.ref-close-a { transform: rotate(45deg); }
+.ref-close-b { transform: rotate(-45deg); }
+
+/* Six kinds as one segmented track; the chosen one is lifted onto paper inline. */
+.ref-kinds {
+    display: flex;
+    flex-direction: row;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    align-self: flex-start;
+    gap: 2px;
+    padding: 2px;
+    border-radius: 10px;
+    background: var(--silver);
+}
+.reference-panel .ref-kind {
+    flex: 0 0 auto;
+    padding: 2px 8px;
+    min-height: 16px;
+    border: none;
+    border-radius: 8px;
+    background-color: transparent;
+    color: var(--ink-soft);
+    font-size: 8.5px;
+    white-space: nowrap;
+    transition: transform var(--dur-hover, 180ms) var(--ease-gentle, cubic-bezier(0.22, 1, 0.36, 1)),
+                background-color var(--dur-hover, 180ms) var(--ease-gentle, cubic-bezier(0.22, 1, 0.36, 1)),
+                color var(--dur-hover, 180ms) var(--ease-gentle, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.reference-panel .ref-kind:hover { background-color: var(--silver-2); color: var(--ink); }
+.reference-panel .ref-kind.active { background-color: var(--amber-soft); color: var(--ink); border-color: var(--amber); }
+.reference-panel .ref-kind:active { transform: scale(0.985); transition-duration: var(--dur-press, 160ms); }
+.ref-type-source { display: none; }
+
+.reference-search {
+    width: 100%;
+    height: 22px;
+    min-height: 22px;
+    flex: 0 0 auto;
+    box-sizing: border-box;
+    padding: 4px 8px;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background: var(--paper);
+    color: var(--ink);
+    font-size: 9px;
+    resize: none;
+}
+.reference-search:focus { border-color: var(--sky-ink); }
+
+.ref-meta { display: flex; flex-direction: row; flex: 0 0 auto; align-items: center; gap: 6px; min-width: 0; }
+.ref-engine {
+    flex: 0 1 auto;
+    min-width: 0;
+    padding: 0 6px;
+    border-radius: 7px;
+    background: var(--amber-soft);
+    color: var(--ink);
+    font-size: 7.5px;
+    white-space: nowrap;
+    overflow: hidden;
+}
+.ref-range { flex: 1 1 0px; min-width: 0; color: var(--ink-soft); font-size: 7.5px; text-align: right; white-space: nowrap; overflow: hidden; }
+
+/* Results: one row per object. The row is the only button in the list. */
+.reference-results {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-height: 36px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    flex: 1 1 0px;
+    padding-right: 2px;
+}
+.reference-results .reference-result {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    flex: 0 0 auto;
+    width: 100%;
+    min-height: 24px;
+    box-sizing: border-box;
+    padding: 3px 7px;
+    border: none;
+    border-left: 2px solid transparent;
+    border-radius: 3px 7px 7px 3px;
+    background-color: transparent;
+    color: var(--ink);
+    text-align: left;
+    font-size: 9px;
+    white-space: normal;
+    animation: aisys-rise-sm 220ms var(--ease-gentle, cubic-bezier(0.22, 1, 0.36, 1)) both;
+    transition: transform var(--dur-hover, 180ms) var(--ease-gentle, cubic-bezier(0.22, 1, 0.36, 1)),
+                background-color var(--dur-hover, 180ms) var(--ease-gentle, cubic-bezier(0.22, 1, 0.36, 1)),
+                color var(--dur-hover, 180ms) var(--ease-gentle, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.reference-results .reference-result:nth-child(2) { animation-delay: 35ms; }
+.reference-results .reference-result:nth-child(3) { animation-delay: 70ms; }
+.reference-results .reference-result:nth-child(4) { animation-delay: 105ms; }
+.reference-results .reference-result:nth-child(5) { animation-delay: 140ms; }
+.reference-results .reference-result:nth-child(n+6) { animation-delay: 175ms; }
+.reference-results .reference-result:hover { background-color: var(--silver-2); border-left-color: var(--sky-ink); transform: translateY(-1px); }
+.reference-results .reference-result.selected { background-color: var(--amber-soft); border-left-color: var(--amber); }
+.reference-results .reference-result:active { transform: scale(0.985); transition-duration: var(--dur-press, 160ms); }
+/* The text column next to a 16px icon or mark: a definite width so long names wrap inside the row. */
+.ref-text { display: flex; flex-direction: column; flex: 0 0 auto; width: calc(100% - 22px); min-width: 0; gap: 1px; }
+.ref-name { display: block; width: 100%; color: var(--ink); font-size: 9px; line-height: 1.35; white-space: normal; word-break: break-all; }
+.ref-sub { display: flex; flex-direction: row; align-items: flex-start; width: 100%; color: var(--ink-soft); font-size: 7.5px; line-height: 1.3; white-space: normal; word-break: break-all; }
+.ref-id { display: block; flex: 0 0 auto; min-width: 0; }
+.ref-added { display: block; flex: 0 0 auto; width: 42px; white-space: nowrap; color: var(--amber); }
+.ref-empty { padding: 10px 6px; color: var(--ink-soft); font-size: 8.5px; text-align: center; }
+
+.ref-foot { display: flex; flex-direction: row; flex: 0 0 auto; align-items: center; gap: 6px; min-width: 0; }
+.reference-panel .ref-page,
+.reference-page {
+    flex: 0 0 auto;
+    padding: 2px 8px;
+    min-height: 16px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background-color: var(--silver);
+    color: var(--ink);
+    font-size: 8px;
+    transition: transform var(--dur-hover, 180ms) var(--ease-gentle, cubic-bezier(0.22, 1, 0.36, 1)),
+                background-color var(--dur-hover, 180ms) var(--ease-gentle, cubic-bezier(0.22, 1, 0.36, 1)),
+                color var(--dur-hover, 180ms) var(--ease-gentle, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.reference-panel .ref-page:hover,
+.reference-page:hover { border-color: var(--sky-ink); background-color: var(--silver-2); transform: translateY(-1px); }
+.reference-panel .ref-page:active,
+.reference-page:active,
+#referenceSend:active { transform: scale(0.985); transition-duration: var(--dur-press, 160ms); }
+.reference-panel .ref-page:disabled,
+.reference-page:disabled {
+    background-color: var(--silver-disabled, #EEEDF2);
+    color: var(--ink-disabled, #A9A7B8);
+    border-color: var(--line-dim, #E4E3EA);
+    transform: none;
+    cursor: default;
+}
+.ref-status { flex: 1 1 0px; min-width: 0; max-height: 22px; overflow: hidden; color: var(--ink-soft); font-size: 7.5px; line-height: 1.4; }
+.ref-pages { flex: 0 0 auto; color: var(--ink-soft); font-size: 7.5px; }
+
+/* ---- shared icon and drawn kind mark ----------------------------------------------------------- */
+.reference-icon { display: block; flex: 0 0 auto; width: 16px; height: 16px; min-width: 16px; min-height: 16px; pointer-events: none; }
+.reference-icon > * { display: block; width: 100%; height: 100%; pointer-events: none; }
+/* Task and goal: no registry icon, so a small drawn mark in the same 16px slot. */
+.reference-mark {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    box-sizing: border-box;
+    border-radius: 4px;
+    border: 1px solid var(--line);
+    background: var(--silver);
+    pointer-events: none;
+}
+.reference-mark > span { display: block; width: 6px; height: 6px; }
+.reference-mark.quest > span { background: var(--sky-ink); border-radius: 1px; }
+.reference-mark.goal > span { background: var(--amber); transform: rotate(45deg); }
+.reference-label { display: block; flex: 1 1 auto; min-width: 0; white-space: normal; }
+
+/* ---- draft chips inside the composer ---------------------------------------------------------- */
+.reference-draft {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    max-height: 48px;
+    overflow-y: auto;
+}
+.ref-draft-caption { flex: 0 0 auto; color: var(--ink-soft); font-size: 7.5px; }
+/* A draft chip is one line: its label is bounded in Java (full text in the title), so it never wraps. */
+.reference-draft .reference-chip {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    flex: 0 0 auto;
+    gap: 4px;
+    max-width: 100%;
+    padding: 1px 4px 1px 3px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background-color: var(--amber-soft);
+    color: var(--ink);
+    font-size: 8px;
+    white-space: nowrap;
+    animation: aisys-rise-sm 200ms var(--ease-gentle, cubic-bezier(0.22, 1, 0.36, 1)) both;
+    transition: transform var(--dur-hover, 180ms) var(--ease-gentle, cubic-bezier(0.22, 1, 0.36, 1)),
+                background-color var(--dur-hover, 180ms) var(--ease-gentle, cubic-bezier(0.22, 1, 0.36, 1)),
+                color var(--dur-hover, 180ms) var(--ease-gentle, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.reference-draft .reference-chip:hover { border-color: var(--oxblood); background-color: var(--silver-2); transform: translateY(-1px); }
+.reference-draft .reference-label { flex: 0 0 auto; white-space: nowrap; }
+.ref-chip-x { flex: 0 0 auto; color: var(--ink-soft); font-size: 9px; }
+.ref-digest { flex: 0 0 auto; padding: 0 3px; border-radius: 4px; background: var(--silver); color: var(--ink-soft); font-size: 7px; }
+
+/* ---- references inside a sent or replayed bubble ---------------------------------------------- */
+/* The text and the references are two stacked blocks of the content column; neither is drawn over
+   the other, and the bubble's height is the sum of both. */
+.message-text { display: block; width: 100%; box-sizing: border-box; }
+.message-references {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    width: 100%;
+    box-sizing: border-box;
+    margin-top: 0;
+    min-width: 0;
+}
+.message-references.with-text { margin-top: 6px; padding-top: 5px; border-top: 1px dashed var(--line); }
+.message-references .reference-chip {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 6px;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 3px 6px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: rgba(127, 140, 170, 0.10);
+    color: inherit;
+    font-size: 8.5px;
+    white-space: normal;
+}
+.message-references .ref-name { color: inherit; font-size: 8.5px; }
+.ref-kind-tag { display: block; width: 100%; color: var(--ink-soft); font-size: 7px; letter-spacing: 0.04em; }
+.reference-remove { cursor: pointer; }
+.ref-chip-more { flex: 0 0 auto; color: var(--ink-soft); font-size: 8px; }
+
+/* ---- the composer's "+" ------------------------------------------------------------------------ */
+/* First in the composer bar (order fixed by the player); a round silver key the size of the usage ring,
+   so the bar reads as one row of equal small controls. The cross is two bars centred by flex - not a
+   text glyph, which AUI paints from the box origin (high and left of centre). */
+.reference-add {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 18px;
+    height: 18px;
+    min-width: 18px;
+    min-height: 18px;
+    max-height: 18px;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background-color: var(--silver);
+    color: var(--ink);
+    font-size: 0;
+    line-height: 0;
+    transition: transform var(--dur-hover, 180ms) var(--ease-gentle, cubic-bezier(0.22, 1, 0.36, 1)),
+                background-color var(--dur-hover, 180ms) var(--ease-gentle, cubic-bezier(0.22, 1, 0.36, 1)),
+                color var(--dur-hover, 180ms) var(--ease-gentle, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.reference-add:hover { border-color: var(--sky-ink); background-color: var(--silver-2); transform: translateY(-1px); }
+.reference-add:active { transform: scale(0.985); transition-duration: var(--dur-press, 160ms); }
+#referenceSend {
+    transition: transform var(--dur-hover, 180ms) var(--ease-gentle, cubic-bezier(0.22, 1, 0.36, 1)),
+                background-color var(--dur-hover, 180ms) var(--ease-gentle, cubic-bezier(0.22, 1, 0.36, 1)),
+                color var(--dur-hover, 180ms) var(--ease-gentle, cubic-bezier(0.22, 1, 0.36, 1));
+}
+#referenceSend:hover { transform: translateY(-1px); }
+html.motion-reduced #referencePanel.open,
+html.motion-reduced #referencePanel.is-closing,
+html.motion-reduced .reference-results .reference-result,
+html.motion-reduced .reference-draft .reference-chip,
+html.motion-reduced .reference-panel .ref-close,
+html.motion-reduced .reference-panel .ref-kind,
+html.motion-reduced .reference-panel .ref-page,
+html.motion-reduced .reference-page,
+html.motion-reduced .reference-add,
+html.motion-reduced #referenceSend {
+    animation: none;
+    transition: none;
+}
+.reference-add-glyph {
+    position: relative;
+    flex: 0 0 auto;
+    display: block;
+    width: 8px;
+    height: 8px;
+    pointer-events: none;
+}
+.reference-add-h,
+.reference-add-v {
+    position: absolute;
+    display: block;
+    background: var(--ink);
+    border-radius: 1px;
+    pointer-events: none;
+}
+.reference-add-h { left: 0; top: 3.25px; width: 8px; height: 1.5px; }
+.reference-add-v { left: 3.25px; top: 0; width: 1.5px; height: 8px; }

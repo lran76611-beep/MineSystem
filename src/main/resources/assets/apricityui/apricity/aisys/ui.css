@@ -1,0 +1,430 @@
+/*
+ * MineSystem — paper-and-silk screen skin.
+ *
+ * Full-screen pages share cream paper, lavender silk and rose details. The HUD
+ * only imports tokens.css so the world beneath it stays transparent. This sheet
+ * deliberately leaves page geometry to each screen: AUI's flex solver is sensitive
+ * to percentage widths, and the settings page in particular must not be reflowed.
+ * Short transform-only gestures give controls feedback without animating text,
+ * portrait canvases or full-screen layers through an offscreen composition pass.
+ *
+ * Because the panels sit over the world, the root tints are near-opaque: a very
+ * translucent light surface would blend into the terrain and cost legibility.
+ *
+ * AUI CSS notes honoured throughout (see AUI's html-css-coverage doc):
+ *   - rounded surfaces use two smooth stops + no-repeat, without stencil masks;
+ *   - only the `flex` shorthand is parsed, not bare flex-grow;
+ *   - a percentage `width` beside a flex basis can make layout loop, so sizes are
+ *     expressed with flex-basis or viewport units;
+ *   - line-height centring is unreliable, so centring uses flex;
+ *   - `filter`/`opacity` on a full-screen layer routes through an offscreen
+ *     compositing pass, so the full-page wash animates `transform` only. (opacity
+ *     animation on small elements is fine and already used elsewhere.)
+ */
+
+/* ---------------------------------------------------------------- tokens -- */
+
+@import "tokens.css";
+
+/* System font selection stays local to our full-screen pages; do not redistribute fonts. */
+:root {
+    font-family: "Microsoft YaHei", "Microsoft YaHei UI", "Noto Sans SC", sans-serif;
+}
+
+/* The screen's opaque canvas. It belongs here rather than in tokens.css because it
+   covers the whole display, and tokens.css is shared with the HUD overlay — where
+   an opaque background would hide the world. The overlay links tokens.css alone. */
+html {
+    background: var(--aisys-canvas);
+}
+
+body {
+    /* Transparent so the page wash painted by `body::before` reads through; the
+       canvas colour is on `html` beneath it. */
+    background: transparent;
+    color: var(--aisys-ink);
+    font-size: var(--aisys-font-md);
+}
+
+/* ------------------------------------------------------- ambient wash -- */
+
+/* A soft pastel gradient drifting behind everything, standing in for the blurred
+   floral backdrop of the reference art: pale lavender, rose and cream, very low
+   contrast. Deliberately built from `transform` on `linear-gradient` layers only:
+     - `background-position` is not animatable in this engine, but `transform` is;
+     - `filter`/`opacity` on a full-screen layer would route through an offscreen
+       compositing pass, which is where an earlier rendering bug lived, so the
+       alpha lives in the gradient stops and nothing is composited.
+   `z-index: -1` is load-bearing: positioned boxes paint above in-flow content, and
+   without it the layer would cover the whole UI (confirmed by an opaque-colour
+   test).
+   Sized in `vw`/`vh` because viewport units do not depend on an ancestor's size,
+   and oversized past the edges so the drift never exposes a border. */
+body::before {
+    content: " ";
+    position: fixed;
+    z-index: -1;
+    left: -12vw;
+    top: -12vh;
+    width: 124vw;
+    height: 124vh;
+    pointer-events: none;
+    background:
+        linear-gradient(128deg, rgba(169, 155, 196, 0.22) 0%, rgba(169, 155, 196, 0) 56%),
+        linear-gradient(298deg, rgba(231, 155, 164, 0.18) 0%, rgba(231, 155, 164, 0) 52%),
+        linear-gradient(200deg, rgba(231, 196, 138, 0.14) 0%, rgba(231, 196, 138, 0) 58%);
+    animation: aisys-wash 30s ease-in-out infinite alternate;
+}
+
+@keyframes aisys-wash {
+    0%   { transform: translate(0, 0) scale(1); }
+    50%  { transform: translate(-4vw, 3vh, 0) scale(1.08); }
+    100% { transform: translate(3vw, -2vh, 0) scale(1.04); }
+}
+
+/* ------------------------------------------------------------- particles -- */
+
+/* Soft floating motes, like drifting pollen. Pages add one
+   `<div class="aisys-particles">` holding a dozen `<i>`; each carries its own
+   position/size/timing inline and picks a drift path by class (p1/p2/p3).
+   Animates `transform` only, so nothing enters the compositing path; each mote
+   starts below the viewport and ends above it, so the loop seam is never seen. */
+.aisys-particles {
+    position: fixed;
+    z-index: -1;
+    left: 0;
+    top: 0;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.aisys-particles i {
+    position: absolute;
+    display: block;
+    border-radius: 50%;
+    background: rgba(231, 155, 164, 0.42);
+    animation-iteration-count: infinite;
+    animation-timing-function: linear;
+}
+
+.aisys-particles i.p1 { animation-name: aisys-rise-1; }
+.aisys-particles i.p2 {
+    animation-name: aisys-rise-2;
+    background: rgba(169, 155, 196, 0.38);
+}
+.aisys-particles i.p3 {
+    animation-name: aisys-rise-3;
+    background: rgba(231, 196, 138, 0.34);
+}
+
+@keyframes aisys-rise-1 {
+    from { transform: translate(0, 0) scale(0.7); }
+    to   { transform: translate(-4vw, -125vh) scale(1.1); }
+}
+
+@keyframes aisys-rise-2 {
+    from { transform: translate(0, 0) scale(0.6); }
+    to   { transform: translate(3vw, -118vh) scale(1.2); }
+}
+
+@keyframes aisys-rise-3 {
+    from { transform: translate(0, 0) scale(0.8); }
+    to   { transform: translate(-1.5vw, -132vh) scale(1); }
+}
+
+/* ------------------------------------------------------------ app shell -- */
+
+.app {
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    padding: var(--aisys-pad);
+    gap: var(--aisys-gap);
+}
+
+/* Silk header: a rose seam and a pale rounded rim keep the title legible.
+   Repeated/multi-stop gradients and inset highlights need stencil clipping in
+   AUI 1.2.4; its fallback is rectangular, so these surfaces use direct geometry. */
+.bar {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--aisys-gap);
+    box-sizing: border-box;
+    padding: 5px 8px;
+    border: 1px solid rgba(255, 255, 255, 0.55);
+    border-left: 3px solid var(--aisys-rose);
+    border-radius: var(--aisys-radius-md);
+    background: linear-gradient(104deg, #746189 0%, #826b88 100%);
+    background-repeat: no-repeat;
+    color: var(--aisys-ink-on-accent);
+    box-shadow: var(--aisys-shadow-paper);
+}
+
+.title {
+    color: var(--aisys-ink-on-accent);
+    font-size: var(--aisys-font-lg);
+    font-weight: bold;
+    letter-spacing: 1px;
+}
+
+.status {
+    flex: 1 1 auto;
+    min-width: 0;
+    color: var(--aisys-ink-on-accent);
+    font-size: var(--aisys-font-sm);
+}
+
+/* --------------------------------------------------------------- controls */
+
+/* Soft pill buttons: no bevel, just a light surface and a diffuse shadow. */
+.btn,
+.close {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    /* A neutral control is a real surface with a visible edge and the page's dark
+       ink. It used to be translucent white with the ON-ACCENT ink - which is white,
+       because it was written for the rose primary button - so on the light panel a
+       plain button was white on white. These sit on the lavender bar in some pages
+       and on the panel in others; a light chip with dark text reads on both. */
+    border: 1px solid var(--aisys-edge);
+    border-radius: var(--aisys-radius-pill);
+    background: linear-gradient(160deg, var(--aisys-paper-light) 0%, var(--aisys-paper-shade) 100%);
+    background-repeat: no-repeat;
+    color: var(--aisys-ink);
+    box-shadow: var(--aisys-shadow-sm);
+    cursor: pointer;
+    font-family: inherit;
+    font-size: var(--aisys-font-sm);
+    line-height: 1;
+    transition: transform 140ms ease-out;
+}
+
+.btn {
+    padding: 3px 10px;
+    min-height: 18px;
+}
+
+.close {
+    width: 18px;
+    height: 18px;
+    padding: 0;
+}
+
+.btn:hover,
+.close:hover {
+    background: var(--aisys-panel-alt);
+    border-color: var(--aisys-edge-soft);
+}
+
+.btn:hover {
+    transform: translate(0, -1px);
+}
+
+.close:hover {
+    transform: scale(1.04);
+}
+
+.btn:active,
+.close:active {
+    background: var(--aisys-panel-deep);
+}
+
+.btn:active {
+    transform: translate(0, 0);
+}
+
+.close:active {
+    transform: scale(0.96);
+}
+
+.btn:focus,
+.close:focus {
+    box-shadow: var(--aisys-shadow-glow);
+}
+
+/* Rose primary, for the one action that matters on a page. */
+.btn.primary {
+    background: linear-gradient(150deg, #ecabb1 0%, var(--aisys-rose-deep) 100%);
+    background-repeat: no-repeat;
+    border-color: rgba(255, 255, 255, 0.55);
+    color: var(--aisys-ink-on-rose);
+    box-shadow: var(--aisys-shadow-sm);
+}
+
+.btn.primary:hover {
+    background: var(--aisys-rose-deep);
+}
+
+/* Destructive, but still a neutral surface: rose ink and edge so it is legible on
+   the light panel, without competing with the page's one primary action. */
+.btn.danger {
+    background: var(--aisys-panel);
+    border-color: var(--aisys-rose);
+    color: #9c5560;
+}
+
+.btn.danger:hover {
+    background: var(--aisys-rose-soft);
+}
+
+.btn[disabled],
+.btn.disabled {
+    background: var(--aisys-panel-deep);
+    color: var(--aisys-ink-muted);
+    box-shadow: none;
+    cursor: default;
+    transition: none;
+}
+
+/* Disabled controls remain still even when the cursor passes over them. */
+.btn[disabled]:hover,
+.btn.disabled:hover {
+    background: var(--aisys-panel-deep);
+    border-color: var(--aisys-edge);
+    transform: none;
+}
+
+/* ---------------------------------------------------- cards and slots -- */
+
+/* Warm paper keeps its pale rim and diffuse, directly rounded outer shadow. */
+.panel {
+    box-sizing: border-box;
+    border: 1px solid rgba(255, 255, 255, 0.78);
+    border-radius: var(--aisys-radius-lg);
+    background: linear-gradient(155deg, var(--aisys-paper-light) 0%, var(--aisys-paper-shade) 100%);
+    background-repeat: no-repeat;
+    box-shadow: var(--aisys-shadow-paper);
+}
+
+/* Recessed wells remain separate from the raised paper above them. */
+.slot {
+    box-sizing: border-box;
+    border-radius: var(--aisys-radius-lg);
+    background: var(--aisys-slot);
+    box-shadow: var(--aisys-shadow-sm);
+}
+
+/* ------------------------------------------------------------- form bits -- */
+
+/* Namespaced because `.field` is a form ROW in settings.html; a generic name here
+   would restyle those rows. */
+.aisys-field,
+.aisys-select {
+    box-sizing: border-box;
+    border: 1px solid var(--aisys-edge);
+    border-radius: var(--aisys-radius-pill);
+    background: var(--aisys-panel);
+    color: var(--aisys-ink);
+    font-family: inherit;
+    font-size: var(--aisys-font-sm);
+    box-shadow: var(--aisys-shadow-sm);
+}
+
+.aisys-field {
+    padding: 3px 8px;
+}
+
+.aisys-select {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 190px;
+    padding: 2px 6px;
+}
+
+.aisys-field:focus,
+.aisys-select:focus,
+.aisys-select:hover {
+    border-color: var(--aisys-lavender);
+    box-shadow: var(--aisys-shadow-glow);
+}
+
+/* ---------------------------------------------------------------- labels -- */
+
+.badge {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    box-sizing: border-box;
+    padding: 1px 7px;
+    border-radius: var(--aisys-radius-pill);
+    background: var(--aisys-lavender-soft);
+    color: var(--aisys-ink-dim);
+    font-size: var(--aisys-font-sm);
+}
+
+.badge.success { background: #e6f1e9; color: #4f7a5c; }
+.badge.warning { background: #faf0dc; color: #8a6a2c; }
+.badge.danger  { background: var(--aisys-rose-soft); color: #9c5560; }
+.badge.info    { background: var(--aisys-lavender-soft); color: #6a5c85; }
+
+/* The header settles once on opening. Only a small strip moves; the wash and
+   portrait have their own independent lifecycles and never inherit this animation. */
+.app > .bar,
+.app > .head.bar {
+    animation: aisys-ribbon-arrive 240ms ease-out;
+}
+
+@keyframes aisys-ribbon-arrive {
+    from { transform: translate(0, -5px); }
+    to   { transform: translate(0, 0); }
+}
+
+/* All clickable library/management rows respond in the same direction. No
+   entrance animation on a long list: a library with hundreds of rows stays cheap. */
+.app .card-row,
+.app .source,
+.app .model,
+.app .set,
+.app .chapter-row,
+.app .slots > .slot,
+.app .cards > .card {
+    transition: transform 150ms ease-out;
+}
+
+.app .card-row:hover,
+.app .source:hover,
+.app .model:hover,
+.app .set:hover,
+.app .chapter-row:hover,
+.app .slots > .slot:hover,
+.app .cards > .card:hover {
+    transform: translate(0, -1px);
+}
+
+.app .side-head {
+    padding-left: 6px;
+    border-left: 2px solid var(--aisys-rose);
+    color: var(--aisys-ink-dim);
+}
+
+/* --------------------------------------------------- scrolling-area note -- */
+
+/* AUI self-draws scrollbars and they are not styleable: the metrics and colours
+   are hard-coded inside its ScrollModel, and `scrollbar-width`/`scrollbar-color`
+   are unsupported. Each page therefore leaves a few px of gutter and lets the
+   native thin bar read as a soft slider rather than fighting it. */
+
+/* --------------------------------------------------------- responsiveness -- */
+
+/* In `gui` viewport mode the layout width tracks the Minecraft GUI width, which
+   shrinks as the player raises GUI scale, so everything must survive ~380px. */
+@media (max-width: 720px) {
+    .app { padding: 6px; gap: 5px; }
+    .bar { padding: 4px 6px; }
+    .badge { font-size: 8px; }
+}
+
+@media (max-width: 480px) {
+    .app { padding: 4px; gap: 4px; }
+    .btn { padding: 2px 7px; }
+    .aisys-select { max-width: 88px; font-size: 8px; }
+}

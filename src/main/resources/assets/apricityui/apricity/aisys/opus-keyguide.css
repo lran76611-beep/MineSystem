@@ -1,0 +1,73 @@
+/* DeepSeek API key guide (screens/keyguide.html, docs/HANDOFF_KEY_GUIDE.md). Like the shop page it does
+   not load ui.css, so the app column and the bar row are set here. Every state (step, visibility, the
+   frame's size and the marks' positions) is written inline by AisysKeyGuideScreen. The marks are rebuilt
+   on each step, which is what restarts their animations: AUI does not restart one on a live element. */
+html, body.opus-keyguide { width:100%; height:100%; margin:0; padding:0; overflow:hidden; }
+.opus-keyguide .kg-app { position:relative; width:100%; height:100%; box-sizing:border-box; display:flex; flex-direction:column; }
+.opus-keyguide .kg-app .bar { display:flex; flex-direction:row; align-items:center; }
+.opus-keyguide .bar-spacer { flex:1; min-width:0; }
+.opus-keyguide .btn,
+.opus-keyguide .close { display:flex; align-items:center; justify-content:center; line-height:1; white-space:nowrap; box-sizing:border-box; }
+.opus-keyguide .kg-title { display:flex; align-items:center; gap:6px; letter-spacing:0.12em; line-height:1.2; }
+.opus-keyguide .kg-star { width:13px; height:13px; flex:0 0 auto; }
+.opus-keyguide .kg-count { flex:0 0 auto; display:flex; align-items:center; justify-content:center; padding:3px 9px; border-radius:var(--aisys-radius-pill); background:var(--silver); color:var(--ink-soft); font-size:var(--aisys-font-sm); line-height:1.2; white-space:nowrap; }
+.opus-keyguide .kg-have { margin-right:6px; }
+.opus-keyguide .theme-toggle { margin-right:6px; }
+
+.opus-keyguide .kg-body { flex:1; min-height:0; display:flex; flex-direction:row; gap:10px; }
+
+/* Left: the screenshot on paper. The frame's width and height come from Java (2:1, fitted to the window). */
+.opus-keyguide .kg-stage { flex:1; min-width:0; min-height:0; display:flex; align-items:center; justify-content:center; padding:10px; box-sizing:border-box; border:1px solid var(--line); border-radius:var(--aisys-radius-lg); background:var(--paper); box-shadow:var(--aisys-shadow-paper); overflow:hidden; }
+.opus-keyguide .kg-frame { position:relative; flex:0 0 auto; overflow:hidden; border:1px solid var(--line); border-radius:var(--aisys-radius-sm); background:#ffffff; box-sizing:content-box; animation:kg-enter 280ms ease-out; }
+.opus-keyguide .kg-shot { position:absolute; left:0; top:0; display:block; }
+
+/* What to press: an amber box that breathes, a numbered badge when there are two, a pointer that glides
+   in and clicks, and a ring that spreads from the click. Pointer and ring share one 2.8s cycle. */
+.opus-keyguide .kg-spot { position:absolute; box-sizing:border-box; border:2px solid #D9A441; border-radius:6px; background:rgba(217, 164, 65, 0.14); animation:kg-pulse 1.4s ease-in-out infinite; }
+.opus-keyguide .kg-badge { position:absolute; width:14px; height:14px; border-radius:7px; background:#D9A441; color:#2F2B33; font-size:9px; font-weight:bold; line-height:14px; text-align:center; box-shadow:0 1px 3px rgba(0, 0, 0, 0.35); }
+.opus-keyguide .kg-ring { position:absolute; width:26px; height:26px; box-sizing:border-box; border:2px solid rgba(217, 164, 65, 0); border-radius:13px; animation:kg-ring 2.8s ease-out infinite; }
+.opus-keyguide .kg-pointer { position:absolute; width:18px; height:18px; animation:kg-glide 2.8s ease-in-out infinite; }
+.opus-keyguide .kg-pointer svg { width:18px; height:18px; display:block; }
+
+@keyframes kg-enter {
+    from { transform: translateY(6px) scale(0.985); }
+    to   { transform: translateY(0) scale(1); }
+}
+@keyframes kg-pulse {
+    0%, 100% { border-color: rgba(217, 164, 65, 0.72); background-color: rgba(217, 164, 65, 0.10); }
+    50%      { border-color: rgba(217, 164, 65, 1);    background-color: rgba(217, 164, 65, 0.22); }
+}
+@keyframes kg-glide {
+    0%   { transform: translate(70px, 48px) scale(0.85); }
+    14%  { transform: translate(58px, 40px) scale(1); }
+    50%  { transform: translate(0px, 0px) scale(1); }
+    56%  { transform: translate(0px, 0px) scale(0.8); }
+    64%  { transform: translate(0px, 0px) scale(1); }
+    86%  { transform: translate(0px, 0px) scale(1); }
+    100% { transform: translate(0px, 0px) scale(0.85); }
+}
+@keyframes kg-ring {
+    0%, 54% { transform: scale(0.2);  border-color: rgba(217, 164, 65, 0); }
+    58%     { transform: scale(0.35); border-color: rgba(217, 164, 65, 0.95); }
+    90%     { transform: scale(1.5);  border-color: rgba(217, 164, 65, 0); }
+    100%    { transform: scale(1.5);  border-color: rgba(217, 164, 65, 0); }
+}
+
+/* The last step: the key goes here instead of a screenshot. */
+.opus-keyguide .kg-paste { flex:1; max-width:420px; display:flex; flex-direction:column; gap:10px; padding:16px; box-sizing:border-box; border:1px dashed var(--amber); border-radius:var(--aisys-radius-md); background:var(--silver-2); animation:kg-enter 280ms ease-out; }
+.opus-keyguide .kg-paste-title { color:var(--ink); font-size:var(--aisys-font-lg); font-weight:bold; letter-spacing:0.06em; }
+.opus-keyguide .kg-paste-row { display:flex; flex-direction:row; align-items:center; gap:8px; }
+.opus-keyguide .kg-key { flex:1; min-width:0; box-sizing:border-box; padding:6px 11px; border-radius:var(--aisys-radius-pill); }
+.opus-keyguide .kg-paste-hint { color:var(--ink-soft); font-size:var(--aisys-font-sm); line-height:1.6; }
+.opus-keyguide .kg-result { padding:7px 10px; border-radius:var(--aisys-radius-sm); background:var(--amber-soft); color:var(--ink); font-size:var(--aisys-font-sm); line-height:1.6; white-space:pre-wrap; }
+
+/* Right: what to do. */
+.opus-keyguide .kg-side { flex:0 0 220px; width:220px; min-height:0; display:flex; flex-direction:column; gap:8px; padding:12px; box-sizing:border-box; border:1px solid var(--line); border-radius:var(--aisys-radius-lg); background:var(--glass); box-shadow:var(--aisys-shadow-paper); overflow-y:auto; }
+.opus-keyguide .kg-dots { flex:0 0 auto; display:flex; flex-direction:row; gap:4px; }
+.opus-keyguide .kg-dot { width:14px; height:4px; border-radius:2px; background:var(--line); }
+.opus-keyguide .kg-step-title { color:var(--ink); font-size:var(--aisys-font-lg); font-weight:bold; letter-spacing:0.04em; line-height:1.5; }
+.opus-keyguide .kg-step-text { color:var(--ink); line-height:1.7; white-space:pre-wrap; }
+.opus-keyguide .kg-tip { padding:7px 9px; border-left:3px solid var(--amber); border-radius:0 var(--aisys-radius-sm) var(--aisys-radius-sm) 0; background:var(--silver); color:var(--ink-soft); font-size:var(--aisys-font-sm); line-height:1.6; }
+.opus-keyguide .kg-open { align-self:flex-start; border-color:var(--sky-ink); min-height:24px; padding:5px 12px; }
+.opus-keyguide .kg-spacer { flex:1; min-height:4px; }
+.opus-keyguide .kg-nav { flex:0 0 auto; display:flex; flex-direction:row; justify-content:space-between; gap:8px; }

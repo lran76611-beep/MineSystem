@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <!-- Held at the pages' fixed scale by AisysRadialScreen (about two framebuffer pixels per
+         document pixel); no intercept meta, so the screen's own mouse handlers see every click. -->
+    <meta name="aui-viewport" content="mode=gui,zoom=1,min-zoom=0.25,max-zoom=4,user-scalable=false">
+    <title>系统轮盘</title>
+    <link rel="stylesheet" href="/aisys/tokens.css">
+    <style>
+        /* The Opus amber wheel (radial-menu.html), native.
+           Links tokens.css only, like the HUD: ui.css paints an opaque page canvas, and the wheel is
+           drawn over the running world. Every size that the reference derives from the wheel edge
+           (--S) is written inline by AisysRadialScreen, because AUI's calc() cannot multiply a
+           variable. Selection is written inline too: a class change does not recompute style here.
+           Classes below are only ever set at creation. */
+        :root, html.theme-dark {
+            --rad-veil:          rgba(14, 18, 36, 0.46);
+            --rad-hub-a:         rgba(36, 42, 60, 0.90);
+            --rad-hub-b:         rgba(23, 28, 51, 0.86);
+            --rad-hub-line:      rgba(217, 164, 65, 0.34);
+            --rad-hub-shadow:    0 10px 32px rgba(6, 8, 20, 0.55);
+            --rad-avatar-ring:   rgba(217, 164, 65, 0.55);
+            --rad-avatar-fill:   rgba(23, 28, 51, 0.92);
+            --rad-disc:          rgba(36, 42, 60, 0.82);
+            --rad-disc-line:     rgba(200, 208, 230, 0.20);
+            --rad-disc-off:      rgba(36, 42, 60, 0.52);
+            --rad-disc-off-line: rgba(200, 208, 230, 0.10);
+            --rad-disc-hot:      rgba(217, 164, 65, 0.24);
+            --rad-disc-hot-line: rgba(232, 186, 98, 0.78);
+            --rad-disc-shadow:   0 6px 18px rgba(6, 8, 20, 0.45);
+            --rad-label:         rgba(23, 28, 51, 0.84);
+            --rad-label-line:    rgba(200, 208, 230, 0.16);
+            --rad-badge:         #D9A441;
+            --rad-badge-ink:     #1A1D2B;
+            --rad-key:           #181E34;
+            --rad-key-line:      rgba(232, 186, 98, 0.55);
+            --rad-key-ink:       #ECE7DC;
+            --ink:               #ECE7DC;
+            --aisys-ink-dim:     #C3BEB3;
+            --ink-soft:          #A9A69F;
+            --ink-disabled:      #6E6F7A;
+            --ease-gentle: cubic-bezier(0.22, 1, 0.36, 1);
+            --ease-bloom: cubic-bezier(0.22, 1.12, 0.36, 1);
+            --ease-settle: cubic-bezier(0.4, 0, 0.6, 1);
+        }
+        html.theme-light {
+            --rad-veil:          rgba(74, 58, 36, 0.16);
+            --rad-hub-a:         rgba(255, 252, 244, 0.90);
+            --rad-hub-b:         rgba(246, 239, 224, 0.86);
+            --rad-hub-line:      rgba(176, 124, 38, 0.30);
+            --rad-hub-shadow:    0 10px 30px rgba(74, 52, 20, 0.20);
+            --rad-avatar-ring:   rgba(196, 140, 44, 0.60);
+            --rad-avatar-fill:   rgba(250, 244, 230, 0.94);
+            --rad-disc:          rgba(252, 248, 238, 0.84);
+            --rad-disc-line:     rgba(120, 96, 60, 0.20);
+            --rad-disc-off:      rgba(244, 239, 228, 0.60);
+            --rad-disc-off-line: rgba(120, 96, 60, 0.10);
+            --rad-disc-hot:      rgba(240, 206, 140, 0.62);
+            --rad-disc-hot-line: rgba(186, 128, 34, 0.80);
+            --rad-disc-shadow:   0 6px 16px rgba(74, 52, 20, 0.18);
+            --rad-label:         rgba(252, 248, 238, 0.88);
+            --rad-label-line:    rgba(120, 96, 60, 0.18);
+            --rad-badge:         #C48A2C;
+            --rad-badge-ink:     #FFFFFF;
+            --rad-key:           #F7F0E2;
+            --rad-key-line:      rgba(176, 124, 38, 0.50);
+            --rad-key-ink:       #2F2B33;
+            --ink:               #2F2B33;
+            --aisys-ink-dim:     #4E4740;
+            --ink-soft:          #6B6258;
+            --ink-disabled:      #A39A8E;
+        }
+        html, body { background: transparent; }
+        body {
+            font-family: "Microsoft YaHei", "Microsoft YaHei UI", "Noto Sans SC", sans-serif;
+            color: var(--ink); pointer-events: none;
+        }
+        /* The reference's radial veil, approximated with a static Day/Night rgba wash plus the
+           darker rings drawn in the wheel's own SVG; host PoseStack provides open/close breath. */
+        .veil { position: fixed; left: 0; top: 0; right: 0; bottom: 0; background: var(--rad-veil); }
+        .wheel { position: fixed; }
+        .layer { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+
+        .hub {
+            position: absolute; box-sizing: border-box; border-radius: 50%; overflow: hidden;
+            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.3rem;
+            text-align: center; color: var(--ink);
+            background: linear-gradient(180deg, var(--rad-hub-a), var(--rad-hub-b)) no-repeat;
+            border: 1px solid var(--rad-hub-line);
+            box-shadow: var(--rad-hub-shadow);
+            animation: radial-hub 260ms var(--ease-gentle) both;
+        }
+        .hub-avatar { flex: 0 0 auto; border-radius: 50%; border: 2px solid var(--rad-avatar-ring); background: var(--rad-avatar-fill); }
+        .hub-title, #hubTitle { display: block; text-align: center; color: var(--ink); font-weight: 600; letter-spacing: 0.02em; line-height: 1.2; }
+        .hub-desc, #hubDesc { display: block; box-sizing: border-box; text-align: center; color: var(--aisys-ink-dim); line-height: 1.35; word-break: break-all; margin-top: 2px; }
+
+        .node {
+            position: absolute; box-sizing: border-box;
+            animation: radial-pop 250ms var(--ease-bloom) both;
+        }
+        .disc {
+            position: absolute; z-index: 1; left: 0; top: 0; right: 0; bottom: 0; box-sizing: border-box; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            background: var(--rad-disc); border: 1px solid var(--rad-disc-line);
+            box-shadow: var(--rad-disc-shadow); color: var(--ink);
+            transition: transform 220ms var(--ease-gentle);
+        }
+        .node:hover .disc, .node.selected .disc {
+            transform: scale(1.08);
+            background: var(--rad-disc-hot);
+            border-color: var(--rad-disc-hot-line);
+        }
+        .node.disabled .disc { background: var(--rad-disc-off); border-color: var(--rad-disc-off-line); color: var(--ink-disabled); box-shadow: none; }
+        .node.disabled .label { color: var(--ink-disabled); }
+        .disc texture { display: block; }
+        .label {
+            position: absolute; z-index: 4; left: 50%; transform: translateX(-50%); white-space: nowrap;
+            padding: 0.12em 0.7em; border-radius: 1em; line-height: 1.4;
+            color: var(--aisys-ink-dim); background: var(--rad-label); border: 1px solid var(--rad-label-line);
+        }
+        .badge {
+            position: absolute; z-index: 4; display: none; box-sizing: border-box; align-items: center; justify-content: center;
+            padding: 0 0.3em; border-radius: 1em; font-weight: bold; line-height: 1;
+            color: var(--rad-badge-ink); background: var(--rad-badge); border: 2px solid var(--rad-hub-b);
+        }
+        .key {
+            position: absolute; z-index: 4; display: flex; align-items: center; justify-content: center;
+            border-radius: 0.3em; line-height: 1; color: var(--rad-key-ink); background: var(--rad-key); border: 1px solid var(--rad-key-line);
+        }
+
+        @keyframes radial-pop { from { transform: scale(0.72); } to { transform: scale(1); } }
+        @keyframes radial-hub { from { transform: scale(0.86); } to { transform: scale(1); } }
+        @keyframes radial-settle { from { transform: scale(1); } to { transform: scale(0.94); } }
+        .wheel.is-closing .node, .wheel.is-closing .hub { animation: radial-settle 160ms var(--ease-settle) both; }
+        html.motion-reduced .node, html.motion-reduced .hub, html.motion-reduced .disc { animation: none; transition: none; }
+    </style>
+</head>
+<body>
+<div class="veil" id="veil"></div>
+<div class="wheel" id="wheel">
+    <!-- Static rings and the stars between entries are built by Java with the entry count. -->
+    <div class="layer" id="wheelRings"></div>
+    <div class="layer" id="wheelWedges"></div>
+    <div class="layer" id="wheelNodes"></div>
+    <div class="hub" id="hub"><texture class="hub-avatar" id="hubAvatar" blur="true"></texture><span class="hub-title" id="hubTitle"></span><span class="hub-desc" id="hubDesc"></span></div>
+</div>
+</body>
+</html>

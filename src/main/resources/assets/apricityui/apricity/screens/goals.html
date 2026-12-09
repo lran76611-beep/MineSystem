@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html class="theme-dark">
+<head>
+    <meta charset="utf-8">
+    <meta name="aui-viewport" content="mode=gui,zoom=1,min-zoom=0.25,max-zoom=4,user-scalable=false">
+    <meta name="aui-mouse-events" content="intercept">
+    <title>MineSystem — 目标</title>
+    <link rel="stylesheet" href="/aisys/ui.css">
+    <link rel="stylesheet" href="/aisys/amber.css">
+    <link rel="stylesheet" href="/aisys/opus-goals.css">
+</head>
+<body class="opus-goals">
+<div class="app">
+    <div class="bar">
+        <span class="title" id="pageTitle">目标</span>
+        <span class="status" id="status"></span>
+        <button class="btn" id="autoPlanToggle" type="button">自动规划：开</button>
+        <button class="btn" id="packRouteResult" type="button" aria-expanded="false">整包路线结果</button>
+        <button class="btn" id="activate" type="button">设为当前目标线</button>
+        <span class="bar-spacer"></span>
+        <button class="btn close" id="close" type="button" aria-label="关闭">×</button>
+    </div>
+    <div class="goal-body" id="goalBrowser">
+        <div class="goal-side">
+            <span class="goal-side-head" id="sideHead">目标线 / 章节</span>
+            <div class="goal-sets" id="sets"></div>
+        </div>
+        <div class="goal-content">
+            <div class="goal-graph" id="graph" aria-label="目标依赖图"></div>
+            <div class="goal-toolbar">
+                <div class="goal-tabs" id="tabs">
+                    <button class="btn" id="tabUnclaimed" type="button">未领取</button>
+                    <button class="btn" id="tabIncomplete" type="button">未完成</button>
+                    <button class="btn" id="tabCompleted" type="button">已完成</button>
+                    <button class="btn jump-recent" id="jumpRecentCompleted" type="button" style="display: none;">最近完成</button>
+                </div>
+                <span class="goal-toolbar-gap"></span>
+                <div class="goal-legend" id="legend" aria-hidden="true"></div>
+            </div>
+            <div class="detail" id="detail"></div>
+        </div>
+    </div>
+    <div id="packRoutePanel" style="display: none;">
+        <div id="packRouteStatus"></div>
+        <div id="packRouteText"></div>
+    </div>
+    <div class="hint" id="hint"></div>
+</div>
+</body>
+</html>

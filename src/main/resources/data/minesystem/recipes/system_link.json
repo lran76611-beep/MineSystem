@@ -1,0 +1,15 @@
+{
+  "conditions": [
+    { "type": "minesystem:terminal_recipe_enabled" }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    { "item": "minecraft:book" },
+    { "tag": "forge:glass_panes" },
+    { "tag": "forge:ingots/copper" }
+  ],
+  "result": {
+    "item": "minesystem:system_link"
+  }
+}

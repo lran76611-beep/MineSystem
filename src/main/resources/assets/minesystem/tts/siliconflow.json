@@ -1,0 +1,13 @@
+{
+  "id": "siliconflow",
+  "name": "SiliconFlow（音色克隆）",
+  "description": "先上传参考音频克隆成音色（需要参考音频、它的文字内容、自定义音色名），成功后克隆音色 URI 自动填进「音色」。模型用 CosyVoice2 / IndexTTS-2 这类支持克隆的。",
+  "kind": "openai",
+  "baseUrl": "https://api.siliconflow.cn/v1",
+  "path": "/audio/speech",
+  "inputField": "input",
+  "modelField": "model",
+  "voiceField": "voice",
+  "formatField": "response_format",
+  "clonePath": "/uploads/audio/voice"
+}

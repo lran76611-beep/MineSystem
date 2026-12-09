@@ -1,0 +1,4 @@
+# dsh-minesystem bundle patch: mounts the Minecraft MineSystem bridge.
+- insert:
+    - id: dsh-minesystem
+      name: 'dsh-minesystem'

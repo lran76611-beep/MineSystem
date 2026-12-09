@@ -1,0 +1,12 @@
+{
+  "id": "openai",
+  "name": "OpenAI 兼容（/audio/speech）",
+  "description": "OpenAI、各类代理网关的标准 /audio/speech。只认预置音色；要参考音频请用「SiliconFlow」或「VoxCPM」预设。",
+  "kind": "openai",
+  "path": "/audio/speech",
+  "inputField": "input",
+  "modelField": "model",
+  "voiceField": "voice",
+  "formatField": "response_format",
+  "clonePath": ""
+}

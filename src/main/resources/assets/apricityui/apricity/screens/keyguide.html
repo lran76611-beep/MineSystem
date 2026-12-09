@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html class="theme-dark">
+<head>
+    <meta charset="utf-8">
+    <meta name="aui-viewport" content="mode=gui,zoom=1,min-zoom=0.25,max-zoom=4,user-scalable=false">
+    <meta name="aui-mouse-events" content="intercept">
+    <title>MineSystem — DeepSeek API key guide</title>
+    <link rel="stylesheet" href="/aisys/amber.css">
+    <link rel="stylesheet" href="/aisys/opus-keyguide.css">
+</head>
+<body class="opus-keyguide">
+<!-- docs/HANDOFF_KEY_GUIDE.md. A step-by-step guide to getting a DeepSeek API key: the screenshot on the
+     left is the real platform page with an animated pointer, a pulsing highlight and a click ripple on what
+     to press; the right column says what to do and opens the page in the system browser. The last step
+     takes the key and runs the same check as the activation gate. AisysKeyGuideScreen sizes the frame and
+     writes every state inline; this engine does not recompute a rule when a class changes. -->
+<div class="app kg-app" id="kgApp">
+    <div class="bar">
+        <span class="title kg-title"><svg class="kg-star" viewBox="0 0 16 16"><path d="M8 0l2.2 5.8L16 8l-5.8 2.2L8 16l-2.2-5.8L0 8l5.8-2.2z" fill="#D9A441"/></svg><span id="pageTitle"></span></span>
+        <span class="kg-count" id="stepCount"></span>
+        <span class="bar-spacer"></span>
+        <button class="btn kg-have" id="haveKey" type="button"></button>
+        <button class="btn theme-toggle" id="themeToggle" type="button" aria-label="Toggle theme"><span class="theme-day">☼</span><span class="theme-night">☾</span></button>
+        <button class="btn close" id="close" type="button" aria-label="Close">×</button>
+    </div>
+    <div class="kg-body">
+        <div class="kg-stage" id="stage">
+            <div class="kg-frame" id="frame"></div>
+            <div class="kg-paste" id="pasteBox" style="display:none">
+                <div class="kg-paste-title" id="pasteTitle"></div>
+                <div class="kg-paste-row">
+                    <!-- Native password masking: AUI 1.2.7 renders type="password" as '*' so pasting/focusing never leaks plaintext. -->
+                    <input class="aisys-field kg-key" id="keyInput" type="password" autocomplete="off" maxlength="2048">
+                    <button class="btn" id="toggleKey" type="button"></button>
+                    <button class="btn" id="pasteButton" type="button"></button>
+                </div>
+                <div class="kg-paste-hint" id="pasteHint"></div>
+                <div class="kg-result" id="result" style="display:none"></div>
+            </div>
+        </div>
+        <div class="kg-side">
+            <div class="kg-dots" id="dots"></div>
+            <div class="kg-step-title" id="stepTitle"></div>
+            <div class="kg-step-text" id="stepText"></div>
+            <div class="kg-tip" id="stepTip"></div>
+            <button class="btn kg-open" id="openSite" type="button"></button>
+            <div class="kg-spacer"></div>
+            <div class="kg-nav">
+                <button class="btn" id="prev" type="button"></button>
+                <button class="btn primary" id="next" type="button"></button>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html class="theme-dark">
+<head>
+    <meta charset="utf-8">
+    <meta name="aui-viewport" content="mode=gui,zoom=1,min-zoom=0.25,max-zoom=4,user-scalable=false">
+    <meta name="aui-mouse-events" content="intercept">
+    <title>MineSystem — 商店</title>
+    <link rel="stylesheet" href="/aisys/amber.css">
+    <link rel="stylesheet" href="/aisys/opus-shop.css">
+</head>
+<body class="opus-shop">
+<!-- Layout: docs/DESIGN_SHOP_HUD_AMBER.html. Left picks, right reads: the goods list (or the ledger's summary)
+     on the left, the chosen entry (or the ledger's timeline) on a paper panel to the right, with the exchange
+     at its foot. Every state - the chosen tab, row and chip, locked or short - is written inline by AisysShopUi;
+     this engine does not recompute a rule when a class changes. -->
+<div class="app shop-app" id="shopApp">
+    <div class="bar">
+        <span class="title shop-title"><svg class="shop-star" viewBox="0 0 16 16"><path d="M8 0l2.2 5.8L16 8l-5.8 2.2L8 16l-2.2-5.8L0 8l5.8-2.2z" fill="#D9A441"/></svg><span id="pageTitle">商店</span></span>
+        <div class="shop-seg" id="viewSeg"><button class="seg-tab" id="tabGoods" type="button">商品</button><button class="seg-tab" id="tabLedger" type="button">明细</button></div>
+        <span class="status" id="status" style="display:none"></span>
+        <span class="bar-spacer"></span>
+        <div class="wallet" id="wallet">
+            <span class="coin"><svg class="coin-star" viewBox="0 0 16 16"><path d="M8 1.5l1.6 4.9L14.5 8l-4.9 1.6L8 14.5l-1.6-4.9L1.5 8l4.9-1.6z" fill="#FCF3DC"/></svg></span>
+            <span class="wallet-amount" id="balance">0</span>
+            <span class="wallet-unit" id="currency">系统积分</span>
+            <span class="wallet-delta" id="walletDelta" style="display:none"></span>
+        </div>
+        <button class="btn theme-toggle" id="themeToggle" type="button" aria-label="Toggle theme"><span class="theme-day">☼</span><span class="theme-night">☾</span></button>
+        <button class="btn close" id="close" type="button" aria-label="关闭">×</button>
+    </div>
+    <div class="shop-body">
+        <div class="shop-side" id="goodsSide">
+            <input class="aisys-field shop-search" id="search" type="text" placeholder="搜索商品">
+            <div class="shop-chips" id="categories"></div>
+            <div class="shop-list" id="entries"></div>
+            <div class="shop-note" id="earnNote"></div>
+        </div>
+        <div class="shop-side" id="ledgerSide" style="display:none">
+            <div class="side-title" id="ledgerCount"></div>
+            <div class="ledger-sums" id="ledgerSums"></div>
+            <div class="shop-note" id="ledgerNote"></div>
+        </div>
+        <div class="shop-paper" id="detail">
+            <div class="detail-empty" id="detailEmpty"></div>
+            <div class="detail-body" id="detailBody" style="display:none">
+                <div class="detail-head">
+                    <div class="detail-icon-box"><item-icon class="detail-icon" id="detailIcon"></item-icon></div>
+                    <div class="detail-copy">
+                        <div class="detail-name" id="detailName"></div>
+                        <div class="detail-tags" id="detailTags"></div>
+                    </div>
+                    <div class="detail-price"><span class="coin"><svg class="coin-star" viewBox="0 0 16 16"><path d="M8 1.5l1.6 4.9L14.5 8l-4.9 1.6L8 14.5l-1.6-4.9L1.5 8l4.9-1.6z" fill="#FCF3DC"/></svg></span><span id="detailPrice">0</span><span class="detail-unit" id="detailUnit">分</span></div>
+                </div>
+                <div class="detail-quote" id="detailQuote">
+                    <div class="quote-label" id="quoteLabel">她会这样说</div>
+                    <div class="quote-text" id="detailLine"></div>
+                </div>
+                <div class="detail-desc" id="detailDesc"></div>
+                <div class="detail-contents" id="detailContentsBox">
+                    <div class="sec-label" id="contentsLabel">里面有</div>
+                    <div class="contents-list" id="detailContents"></div>
+                </div>
+                <div class="detail-specs" id="detailSpecs"></div>
+                <div class="detail-lock" id="detailLock"></div>
+                <div class="detail-spacer" id="detailSpacer"></div>
+                <div class="buy-receipt" id="buyReceipt" style="display:none"><span class="buy-receipt-icon-box" id="buyReceiptIconBox"><item-icon id="buyReceiptIcon"></item-icon></span><div class="buy-receipt-copy"><div class="buy-receipt-title" id="buyReceiptTitle"></div><div class="buy-receipt-sub" id="buyReceiptSub"></div></div></div>
+                <div class="buy-box">
+                    <div class="buy-row buy-row-first"><span id="quantityLabel">数量</span>
+                        <span class="stepper"><button class="step-btn" id="quantityDown" type="button">−</button><span class="step-value" id="quantity">1</span><button class="step-btn" id="quantityUp" type="button">+</button></span></div>
+                    <div class="buy-row"><span id="totalLabel">合计</span><span class="buy-total"><span class="coin"><svg class="coin-star" viewBox="0 0 16 16"><path d="M8 1.5l1.6 4.9L14.5 8l-4.9 1.6L8 14.5l-1.6-4.9L1.5 8l4.9-1.6z" fill="#FCF3DC"/></svg></span><span id="total">0</span></span></div>
+                    <div class="buy-row"><span id="afterLabel">兑换后余额</span><span class="buy-after" id="after">0</span></div>
+                    <button class="buy-btn" id="buy" type="button">兑换</button>
+                    <div class="buy-note" id="dropNote">背包放不下的会掉在脚下</div>
+                </div>
+            </div>
+        </div>
+        <div class="shop-paper" id="ledgerPaper" style="display:none">
+            <div class="ledger-list" id="ledgerList"></div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

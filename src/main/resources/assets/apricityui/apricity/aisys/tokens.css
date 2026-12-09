@@ -1,0 +1,280 @@
+/*
+ * MineSystem — design tokens.
+ *
+ * Separated from ui.css because the two have different audiences. These are only
+ * custom properties: colours, spacing, radii, type sizes. ui.css builds on them to
+ * skin full-screen pages, and therefore also contains rules that cover the entire
+ * display — an opaque canvas colour and a drifting backdrop.
+ *
+ * That distinction is not cosmetic. The HUD overlay is drawn over the world and
+ * must stay transparent, so it links *this* file rather than ui.css. Sharing the
+ * screen sheet and trying to override its full-screen rules does not work: AUI
+ * applies a page's external stylesheets after its inline <style>, so a rule written
+ * in the page loses to the sheet no matter where it sits, and the whole display
+ * turns opaque.
+ *
+ * Keep this file free of anything that paints: a `background` here would leak into
+ * the overlay for the same reason.
+ */
+
+/* AUI's global.css gives `body` width/height 100% but leaves `html` without a
+   height, so a percentage height anywhere below only resolves if something
+   establishes it. Harmless for the overlay, load-bearing for the pages. */
+html,
+body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+}
+
+/* Tokens hang off the root so every descendant and the page wash can read them. */
+html {
+    /* Paper and silk surfaces keep the original cream/lavender/rose palette. */
+    --aisys-canvas: rgba(247, 243, 238, 0.95);
+    --aisys-panel: #fdfaf7;
+    --aisys-paper-light: #fffdfa;
+    --aisys-paper-shade: #f8f0ed;
+    --aisys-panel-alt: #f3edf5;
+    --aisys-panel-deep: #f7f2ee;
+    --aisys-slot: #efe7e0;
+    /* Edges are barely there; separation comes from shadow, not strokes. */
+    --aisys-edge: #e4dae0;
+    --aisys-edge-soft: #ded3e2;
+
+    /* Ink */
+    --aisys-ink: #4b4553;
+    --aisys-ink-dim: #6f6878;
+    --aisys-ink-muted: #928a9c;
+    --aisys-ink-on-accent: #ffffff;
+    --aisys-ink-on-rose: #382c36;
+
+    /* Accents: lavender chrome, rose action, sage success, honey warning. */
+    --aisys-lavender: #a99bc4;
+    --aisys-lavender-deep: #9a8bb8;
+    --aisys-lavender-soft: #efeaf6;
+    --aisys-rose: #e79ba4;
+    --aisys-rose-deep: #d98a95;
+    --aisys-rose-soft: #fbeef0;
+    --aisys-sage: #9dc4a8;
+    --aisys-honey: #e7c48a;
+    --aisys-danger: #d98a95;
+    /* Card body: the four levels a reference sheet needs, plus one for the heading - and the rule
+       this palette took four revisions to reach: a kind is LIGHTER than the prose it sits inside,
+       not heavier. On cream paper (#fdfaf7) the body text sits at 8.9:1 and these four at 5.3-5.5:1,
+       so a marked word reads as a hint inside the sentence instead of as the loudest thing in it -
+       and they are vivid rather than muted, because a hue faded towards the paper stops being a hue
+       and becomes a smudge, which is what the pale palettes were. Four hue families, because telling
+       them apart at a glance is the whole point: violet for the heading, orange for a label, teal for
+       an id, blue for a quantity. CardColourContrastTest holds the four numbers - readable on its own
+       (4.5:1 floor), a visible step lighter than the prose, at least 20 degrees of hue between any
+       two, and at least 0.5 saturation so a kind stays a colour - so drifting back to shouting, down
+       into illegible or sideways into grey each fail a test rather than merely looking a bit off.
+       Earlier sets, one line each to go back: #57457f / #7a4a12 / #1c6155 / #26538f (pale);
+       #3a2a5c / #5c3410 / #0f4438 / #1b3a6b (too dark); #48376d / #64380f / #0f4c3d / #1f4177 (9.4-9.9);
+       #64509b / #824e18 / #176757 / #2d5a9c (6.4-6.6, still muted). */
+    --aisys-heading: #7a49d6;
+    --aisys-label: #ac4b10;
+    --aisys-code: #0a7558;
+    --aisys-number: #1f63d6;
+    /* A heading is one step up from the body and one below the card's own title (font-lg). */
+    --aisys-font-heading: 11px;
+
+    /* Notification badge. A saturated red on purpose: it has to read as "unread" at a
+       glance over an arbitrary world background, which the muted --aisys-danger does not. */
+    --aisys-badge: #d4574f;
+
+    /* Conversation surfaces. */
+    --aisys-bubble-ai: #ffffff;
+    --aisys-bubble-user: #f6e8d9;
+    --aisys-bubble-error: #fbecec;
+
+    /* Compact rhythm for a 640x360 GUI-scaled layout, on a 4px base. */
+    --aisys-gap: 8px;
+    --aisys-pad: 10px;
+    --aisys-radius-sm: 6px;
+    --aisys-radius-md: 10px;
+    --aisys-radius-lg: 14px;
+    --aisys-radius-pill: 999px;
+
+    --aisys-font-sm: 9px;
+    --aisys-font-md: 10px;
+    --aisys-font-lg: 12px;
+
+    /* Outer shadows use rounded geometry; inset/zero-blur rings do not on AUI's fallback. */
+    --aisys-shadow-sm: 0 1px 3px rgba(120, 105, 130, 0.10);
+    --aisys-shadow-md: 0 2px 7px rgba(120, 105, 130, 0.13);
+    --aisys-shadow-paper: 0 2px 7px rgba(120, 105, 130, 0.13);
+    --aisys-shadow-glow: 0 0 3px 2px rgba(231, 155, 164, 0.30);
+
+    /* Phase 1 Gentle Motion timing & easing constants (Zero-FBO). */
+    --ease-gentle:   cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-bloom:    cubic-bezier(0.22, 1.12, 0.36, 1);
+    --ease-settle:   cubic-bezier(0.4, 0, 0.6, 1);
+    --ease-breathe:  cubic-bezier(0.45, 0, 0.55, 1);
+
+    --dur-enter:     260ms;
+    --dur-glide:     240ms;
+    --dur-close:     190ms;
+    --dur-hover:     180ms;
+    --dur-press:     160ms;
+    --dur-cover:     115ms;
+    --dur-reveal:    230ms;
+    --dur-progress:  280ms;
+    --dur-breathe:   1.3s;
+
+    --lift-y:        -1px;
+    --press-scale:   0.985;
+    --rise-y:        6px;
+}
+
+/* Dual-Theme Zero-FBO solid replacement tokens (Day / Night). */
+html,
+html.theme-light {
+    --paper-muted:     #F5F3EF;
+    --paper-locked:    #EFEEF2;
+    --silver-disabled: #EEEDF2;
+    --ink-disabled:    #A9A7B8;
+    --ink-later:       #8F8DA2;
+    --line-dim:        #E4E3EA;
+    --pulse-rest:      #EBCB87;
+    --pulse-peak:      #D9A441;
+    --pulse-sky-rest:  #B7C8E2;
+    --pulse-sky-peak:  #6F8FBF;
+    --lift-shadow:     0 3px 8px rgba(60, 80, 120, 0.12);
+}
+
+html.theme-dark {
+    --paper-muted:     #1F2537;
+    --paper-locked:    #1C2132;
+    --silver-disabled: #2A3044;
+    --ink-disabled:    #69718A;
+    --ink-later:       #8C93AC;
+    --line-dim:        #323A50;
+    --pulse-rest:      #8E7034;
+    --pulse-peak:      #E8B85A;
+    --pulse-sky-rest:  #5B7099;
+    --pulse-sky-peak:  #9DB8E6;
+    --lift-shadow:     0 3px 8px rgba(0, 0, 0, 0.32);
+}
+
+/* Shared Zero-FBO keyframes (transform + background-color only). */
+@keyframes aisys-unfold {
+    from { transform: translateY(10px) scale(0.985); }
+    to   { transform: translateY(0) scale(1); }
+}
+@keyframes aisys-settle {
+    from { transform: translateY(0) scale(1); }
+    to   { transform: translateY(6px) scale(0.98); }
+}
+@keyframes aisys-rise {
+    from { transform: translateY(6px); }
+    to   { transform: translateY(0); }
+}
+@keyframes aisys-rise-sm {
+    from { transform: translateY(4px); }
+    to   { transform: translateY(0); }
+}
+@keyframes aisys-breathe {
+    0%, 100% { transform: scale(0.82); background-color: var(--pulse-rest); }
+    50%      { transform: scale(1);    background-color: var(--pulse-peak); }
+}
+
+.aisys-unfold {
+    animation: aisys-unfold var(--dur-glide) var(--ease-gentle) both;
+    transform-origin: 50% 100%;
+}
+.aisys-unfold.is-closing {
+    animation: aisys-settle var(--dur-close) var(--ease-settle) both;
+}
+
+.aisys-stagger > * {
+    animation: aisys-rise var(--dur-glide) var(--ease-gentle) both;
+}
+.aisys-stagger > .stagger-1, .aisys-stagger > *:nth-child(1) { animation-delay: 0ms; }
+.aisys-stagger > .stagger-2, .aisys-stagger > *:nth-child(2) { animation-delay: 35ms; }
+.aisys-stagger > .stagger-3, .aisys-stagger > *:nth-child(3) { animation-delay: 70ms; }
+.aisys-stagger > .stagger-4, .aisys-stagger > *:nth-child(4) { animation-delay: 105ms; }
+.aisys-stagger > .stagger-5, .aisys-stagger > *:nth-child(5) { animation-delay: 140ms; }
+.aisys-stagger > .stagger-6, .aisys-stagger > *:nth-child(6) { animation-delay: 175ms; }
+.aisys-stagger > .stagger-7, .aisys-stagger > *:nth-child(7) { animation-delay: 210ms; }
+.aisys-stagger > .stagger-8, .aisys-stagger > *:nth-child(n+8) { animation-delay: 245ms; }
+
+.aisys-progress-track {
+    height: 4px;
+    border-radius: 2px;
+    background-color: var(--silver);
+    overflow: hidden;
+}
+.aisys-progress-fill {
+    height: 4px;
+    width: 100%;
+    border-radius: 2px;
+    background-color: var(--amber);
+    transform-origin: 0 50%;
+    transition: transform var(--dur-progress) var(--ease-gentle);
+}
+
+.aisys-tactile {
+    transition: transform var(--dur-hover) var(--ease-gentle),
+                background-color var(--dur-hover) var(--ease-gentle),
+                color var(--dur-hover) var(--ease-gentle);
+}
+.aisys-tactile:hover {
+    transform: translateY(var(--lift-y));
+    background-color: var(--silver-2);
+}
+.aisys-tactile:active {
+    transform: scale(var(--press-scale));
+    transition-duration: var(--dur-press);
+}
+.aisys-tactile:focus,
+.aisys-tactile:focus-visible {
+    box-shadow: var(--aisys-shadow-glow);
+}
+.aisys-tactile:disabled,
+.aisys-tactile.is-disabled {
+    transform: none;
+}
+
+.aisys-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 4px;
+    flex: 0 0 auto;
+    animation: aisys-breathe var(--dur-breathe) var(--ease-breathe) infinite;
+}
+
+/* Reduced / disabled motion overrides. */
+html.motion-reduced *,
+html.motion-reduced *::before,
+html.motion-reduced *::after,
+html.motion-off *,
+html.motion-off *::before,
+html.motion-off *::after {
+    animation: none !important;
+    transition: none !important;
+}
+html.motion-reduced .aisys-progress-fill,
+html.motion-off .aisys-progress-fill {
+    transition: none !important;
+}
+
+/* Tier-2 row stagger & page-turn rise (Zero-FBO). */
+@keyframes aisys-row-rise {
+    from { transform: translateY(4px); }
+    to   { transform: none; }
+}
+.aisys-row-in {
+    animation: aisys-row-rise 220ms var(--ease-gentle) both;
+}
+.aisys-ribbon-arrive {
+    animation: aisys-rise var(--dur-reveal) var(--ease-gentle) both;
+}
+html.motion-reduced .aisys-row-in,
+html.motion-off .aisys-row-in,
+html.motion-reduced .aisys-ribbon-arrive,
+html.motion-off .aisys-ribbon-arrive {
+    animation: none !important;
+}

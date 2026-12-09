@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html class="theme-dark">
+<head>
+    <meta charset="utf-8">
+    <meta name="aui-viewport" content="mode=gui,zoom=1,min-zoom=0.25,max-zoom=4,user-scalable=false">
+    <meta name="aui-mouse-events" content="intercept">
+    <title>MineSystem — Impression & Story</title>
+    <link rel="stylesheet" href="/aisys/ui.css">
+    <link rel="stylesheet" href="/aisys/amber.css">
+    <link rel="stylesheet" href="/aisys/opus-relationship.css">
+</head>
+<body>
+<!-- Native build of the Opus 5.5 reference refs/opus-5.5-amber/impression-story.html.
+     Java owns every value: AisysAffinityUi (header, impression), AisysStoryUi (chapters, reader).
+     Selected / on looks are painted inline or set at creation, because AUI does not recompute a
+     class change; rows are rebuilt on every render. -->
+<div class="app relationship-app">
+    <header class="head bar rel-top">
+        <div class="who">
+            <span class="avatar" id="whoAvatar"></span>
+            <div class="who-copy"><b class="who-name" id="whoName"></b><small class="who-slot" id="whoSlot"></small></div>
+        </div>
+        <nav class="rel-tabs" role="tablist">
+            <button class="rel-tab" id="tabImpression" type="button" data-tab="impression" role="tab">印象</button>
+            <button class="rel-tab" id="tabStory" type="button" data-tab="story" role="tab">故事</button>
+        </nav>
+        <span class="spacer"></span>
+        <span class="status" id="status" role="status"></span>
+        <span class="status" id="storyStatus" role="status"></span>
+        <button class="btn theme-toggle" id="themeToggle" type="button" aria-label="Toggle theme"><svg class="theme-icon theme-day" viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true" style="display:none"><circle cx="8" cy="8" r="4.75"></circle></svg><svg class="theme-icon theme-night" viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M 13.2 10.4 C 10.2 11.1 7.2 8.8 7.2 5.6 C 7.2 4.4 7.6 3.3 8.3 2.4 C 4.9 2.3 2.3 5.0 2.3 8.2 C 2.3 11.4 4.9 14.0 8.1 14.0 C 10.4 14.0 12.3 12.6 13.2 10.4 Z"></path></svg></button>
+        <button class="btn close" id="close" type="button" aria-label="Close">×</button>
+    </header>
+
+    <section class="rel-view" id="impressionPanel" role="tabpanel">
+        <div class="panel glass chart-wrap">
+            <div class="rel-voice" id="voice"><small class="voice-label" id="voiceName"></small><span class="voice-text" id="voiceLine"></span></div>
+            <div class="chart" id="chartBox">
+                <div class="chart-stage" id="chartStage">
+                    <canvas class="chart-canvas" id="impressionChart" width="840" height="840"></canvas>
+                    <div class="chart-labels" id="chartLabels"></div>
+                </div>
+            </div>
+            <div class="chart-note" id="chartNote"></div>
+        </div>
+        <aside class="panel dims">
+            <div class="dims-title" id="dimsTitle"></div>
+            <div class="rows" id="rows"></div>
+            <div class="changes" id="changes">
+                <div class="sec-head" id="changesHead"></div>
+                <div class="history" id="history"></div>
+            </div>
+            <div class="next" id="nextBox">
+                <div class="sec-head" id="nextHead"></div>
+                <div class="next-text" id="nextText"></div>
+            </div>
+            <div class="grow"></div>
+            <div class="foot-note" id="hint"></div>
+        </aside>
+    </section>
+
+    <section class="rel-view" id="storyPanel" role="tabpanel" hidden>
+        <aside class="panel glass toc">
+            <div class="toc-head"><span id="tocTitle"></span><span class="toc-count" id="chapterCount"></span></div>
+            <div class="chapters" id="chapters"></div>
+        </aside>
+        <main class="panel reader-panel">
+            <div class="page" id="readerPage">
+                <div class="kicker" id="readerKicker"></div>
+                <div class="reader-title" id="readerTitle"></div>
+                <div class="reader-meta" id="readerMeta"></div>
+                <div class="orn" id="readerOrn"><span class="orn-line"></span><span class="orn-mark" id="readerOrnMark"></span><span class="orn-line"></span></div>
+                <div class="reader-text" id="reader"></div>
+                <div class="locked-box" id="lockedBox">
+                    <div class="locked-hint" id="lockedHint"></div>
+                    <div class="conds" id="conds"></div>
+                </div>
+                <div class="read-row" id="readRow"><button class="btn" id="markRead" type="button" disabled="disabled">标记已读</button></div>
+            </div>
+            <div class="reader-note" id="readerNote"></div>
+        </main>
+    </section>
+</div>
+</body>
+</html>

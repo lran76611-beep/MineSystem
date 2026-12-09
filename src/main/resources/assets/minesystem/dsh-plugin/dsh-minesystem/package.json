@@ -1,0 +1,76 @@
+{
+  "name": "dsh-minesystem",
+  "version": "0.2.0",
+  "description": "DeepSeek Harness (DSH) plugin & MCP bridge for MineSystem (Minecraft 1.20.1 Forge): reuse DSH models in-game with zero API-key re-entry, and read/reply/push knowledge cards directly into Minecraft.",
+  "license": "MIT",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./llm-bridge": "./lib/llm-bridge.js",
+    "./mc-mcp-client": "./lib/mc-mcp-client.js",
+    "./package.json": "./package.json",
+    "./cordis.patch.yml": "./cordis.patch.yml"
+  },
+  "files": [
+    "lib",
+    "cordis.patch.yml",
+    "SKILL.md",
+    "README.md"
+  ],
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "deepseek",
+    "minecraft",
+    "forge",
+    "mcp",
+    "minesystem"
+  ],
+  "engines": {
+    "node": ">=22",
+    "dsh": ">=0.1.5-rc.1 <0.4.0"
+  },
+  "dsh": {
+    "engines": {
+      "dsh": ">=0.1.5-rc.1 <0.4.0"
+    },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "dshx": {
+    "contributes": {
+      "tools": [
+        "mc_get_status",
+        "mc_get_inventory",
+        "mc_get_quests_and_goals",
+        "mc_search_cards",
+        "mc_get_card",
+        "mc_lookup_recipe",
+        "mc_publish_card",
+        "mc_speak",
+        "mc_send_chat",
+        "mc_install_status"
+      ],
+      "skills": [
+        "SKILL.md"
+      ]
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.0.0",
+    "@deepseek-ai/dsh-llm": ">=0.1.5-rc.1 <0.4.0",
+    "@deepseek-ai/dsh-tools": ">=0.1.5-rc.1 <0.4.0",
+    "@deepseek-ai/schemastery": "^3.18.0"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/schemastery": {
+      "optional": true
+    }
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}

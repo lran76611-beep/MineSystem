@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html class="theme-dark chat-sky">
+<head>
+    <meta charset="utf-8">
+    <meta name="aui-viewport" content="mode=gui,zoom=1,min-zoom=0.25,max-zoom=4,user-scalable=false">
+    <meta name="aui-mouse-events" content="intercept">
+    <title>MineSystem</title>
+    <link rel="stylesheet" href="/aisys/ui.css">
+    <!-- Amber book-page theme, opt-in for this page. It is linked after ui.css, the
+         order the theme is written for; aisys/amber.css also outranks every ui.css
+         rule it replaces on specificity, so nothing here depends on that order. -->
+    <link rel="stylesheet" href="/aisys/amber.css">
+    <link rel="stylesheet" href="/aisys/tool-chain.css">
+    <link rel="stylesheet" href="/aisys/references.css">
+    <style>
+        .web-chat-toggle {
+            flex: 0 0 auto; height: 18px; padding: 0 5px; font-size: 7px;
+            border: 1px solid #3f4862; border-radius: 8px;
+            background: #282f44; color: #eceef6; white-space: nowrap;
+        }
+        /* Chat page. Conversation layout, transcript surfaces and the portrait
+           frame; the chrome (bar, close, chips) is the shared skin's, restyled by
+           aisys/amber.css, which is linked above this sheet and outranks ui.css on
+           those selectors. */
+
+        /* Two columns: conversation on the left, character art on the right. */
+        .body {
+            flex: 1 1 auto;
+            min-height: 0;
+            display: flex;
+            flex-direction: row;
+            gap: 10px;
+        }
+
+        .main {
+            position: relative;
+            flex: 1 1 auto;
+            min-width: 0;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        /* The loading line over the transcript while replayed history settles (AisysChatUi.beginLoading).
+           Out of the flow, so showing or hiding it cannot move the list; shown inline from Java. */
+        .messages-loading {
+            position: absolute;
+            left: 0;
+            right: 0;
+            top: 36%;
+            display: none;
+            flex-direction: row;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            color: var(--aisys-ink-muted);
+            font-size: var(--aisys-font-sm);
+            pointer-events: none;
+        }
+
+        /* ---- portrait frame ------------------------------------------- */
+
+        /* A rounded, softly lit frame for the companion's art, so the chat always
+           has a "face". Without art it shows a gentle silhouette and a short line
+           of text rather than an empty box. */
+        .portrait {
+            flex: 0 0 32%;
+            min-width: 0;
+            box-sizing: border-box;
+            /* Anchors the absolutely-positioned book page, the bookmark and the
+               expression layers, and the reason this is a stacking context: the page
+               sits at z-index:-1, and without a stacking context here it would be
+               hoisted out and could paint behind the conversation instead. */
+            position: relative;
+            z-index: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 10px;
+            overflow: hidden;
+            border: 1px solid #d5d4e0;
+            border-radius: var(--aisys-radius-lg);
+            /* Glass, so the sky and its band read through the frame. Flat rather
+               than a gradient: the page layer inside carries the interest. */
+            background: rgba(252, 251, 250, 0.88);
+            box-shadow: 0 2px 6px rgba(60, 80, 120, 0.10);
+        }
+        /* The page the art is mounted on: a silver sheet inset in the frame, one
+           step behind the art and above the frame's own paper. z-index:-1 is what
+           puts it there - it paints over .portrait's background but under every
+           in-flow child (the silhouette, the still, the layers), which is why
+           .portrait below is a stacking context. */
+        .portrait-page {
+            position: absolute;
+            left: 5px;
+            top: 5px;
+            right: 5px;
+            bottom: 5px;
+            box-sizing: border-box;
+            z-index: -1;
+            border: 1px solid #d5d4e0;
+            border-radius: 8px;
+            background: #e7e6ee;
+        }
+
+        /* The oxblood bookmark, hanging over the top edge of the page. A plain
+           tapered sliver: the prototype's notched ribbon is a clip-path polygon,
+           and clip-path is exactly what AUI 1.2.4 drops, so the shape is drawn
+           with radius and geometry instead. z-index:1 keeps it on top whatever
+           order the layers were inserted in, scoped by the frame. */
+        .portrait-ribbon {
+            position: absolute;
+            top: 0;
+            right: 10px;
+            width: 6px;
+            height: 22px;
+            z-index: 1;
+            border-radius: 0 0 2px 2px;
+            background: #8e2f3a;
+        }
+
+        .portrait img {
+            display: block;
+            max-width: 100%;
+            max-height: 100%;
+            border-radius: var(--aisys-radius-md);
+        }
+
+        /* Silhouette: head over shoulders, built from plain blocks so it needs no
+           image asset. Very low contrast — a watermark, not a figure. */
+        .portrait-figure {
+            flex: 1 1 auto;
+            min-height: 0;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+        }
+
+        /* The empty frame waits gently instead of pretending to be a still image.
+           Real portrait textures are separate layers and never inherit this motion. */
+        .portrait-figure {
+            animation: aisys-placeholder-breathe 5s ease-in-out infinite;
+        }
+
+        @keyframes aisys-placeholder-breathe {
+            0%, 100% { transform: translate(0, 0); }
+            50%      { transform: translate(0, -3px); }
+        }
+
+        .portrait-head {
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            background: rgba(142, 168, 207, 0.34);
+        }
+
+        .portrait-shoulders {
+            width: 56px;
+            height: 22px;
+            border-radius: 12px 12px 3px 3px;
+            background: rgba(142, 168, 207, 0.26);
+        }
+
+        .portrait-empty {
+            flex: 0 0 auto;
+            color: #6b6980;
+            font-size: 8px;
+            letter-spacing: 1px;
+            text-align: center;
+        }
+
+        /* With real art the frame becomes a plain surround: art fills it and the
+           placeholder steps aside. */
+        .portrait.has-art {
+            padding: 5px;
+        }
+
+        .portrait.has-art .portrait-figure,
+        .portrait.has-art .portrait-empty {
+            display: none;
+        }
+
+        /* The single static portrait image (used when no clip is configured). */
+        .portrait.has-art img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        /* ---- animated portrait (expression swapping) -------------------- */
+
+        /* One <div class="portrait-layer"> per expression, absolutely stacked, so
+           changing expression is an opacity cross-fade between two independently
+           running clips rather than a restart. Each layer holds a <canvas>, which
+           the Java side redraws with the current frame. */
+        .portrait-layers {
+            /* In flow, not absolutely positioned, so its box is the portrait's
+               content box - inside the padding. Absolutely positioning it would
+               make it the padding box instead, and the art would be fitted across
+               the padding and have its corners clipped by the rounded frame. */
+            flex: 1 1 auto;
+            align-self: stretch;
+            min-height: 0;
+            position: relative;
+            pointer-events: none;
+            /* z-index:0 (not auto) makes this box a stacking context, so the layers'
+               z-index stays scoped here. Otherwise the raised layer would be hoisted
+               to the root's positive-z group and could paint over the rest of the UI. */
+            z-index: 0;
+        }
+
+        .portrait-layer {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            /* z-index is deliberately not transitioned: the incoming layer must be
+               on top for the whole fade, not only once it is already visible. */
+            z-index: 1;
+            transition: opacity 420ms ease;
+        }
+
+        /* The outgoing layer during a switch. It stays fully opaque so the incoming
+           layer has something solid to dissolve over.
+           Fading both at once is the obvious-looking approach and it is wrong: at the
+           midpoint each is about half transparent, so a quarter of the light frame
+           behind them shows through and the switch reads as a white flash. Holding
+           the outgoing layer at full opacity removes that entirely - whatever the
+           incoming layer's opacity, it is composited over opaque art, never over the
+           frame. */
+        .portrait-layer.fading {
+            opacity: 1;
+            z-index: 1;
+        }
+
+        .portrait-layer.active {
+            opacity: 1;
+            z-index: 2;
+        }
+
+        /* Suppresses the fade for a layer that has nothing to dissolve from, i.e.
+           the first one shown. Fading that in would cross-fade against the frame
+           itself, which is the same white flash in miniature. */
+        .portrait-layer.instant {
+            transition: none;
+        }
+
+        /* The clip's current frame, drawn from a texture the Java side uploads a
+           frame at a time. A <texture> element draws into its body rect rather than
+           scaling a bitmap like an image, so it is stretched to fill. Its layer is
+           therefore given the art's own aspect from Java (AisysPortraitStage.fitArt):
+           the frame is sized to the art at the window's height, within 20%-42% of the
+           row, and the layer is fitted, centred, into what is left. The frame's 32%
+           below is only the first-frame width. */
+        .portrait-layer texture {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* ---- transcript ------------------------------------------------ */
+
+        .messages {
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+            padding-right: 4px;
+        }
+
+        .msg {
+            align-self: flex-start;
+            max-width: 84%;
+            padding: 7px 11px;
+            border-radius: var(--aisys-radius-lg);
+            background: #fcfbfa;
+            white-space: pre-wrap;
+            word-break: break-all;
+            line-height: 1.5;
+            box-shadow: 0 2px 6px rgba(60, 80, 120, 0.10);
+            animation: aisys-msg-in 0.22s ease-out;
+        }
+
+        /* A soft lift on arrival, transform only: animating opacity on every
+           bubble would push each one through offscreen compositing. */
+        @keyframes aisys-msg-in {
+            from { transform: translateY(6px, 0); }
+            to   { transform: translateY(0, 0); }
+        }
+
+        /* Java supplies every text reply with a definite percentage wrap width,
+           capped at its longest natural line plus insets for snug short bubbles.
+           AUI max-width alone clamps the background without reflowing the text. */
+
+        /* Shown in the reply bubble until the first chunk arrives. */
+        /* A knowledge card reference: a one-line link. The card library owns the text, so
+           the transcript keeps only a pointer; clicking it opens the card page on this card
+           (AisysChatUi.appendCard), and closing that page returns here. Unread cards carry
+           the library's "新"/"更新" tag, styled inline at creation. */
+        .msg.card {
+            padding: 0;
+            background: #fcfbfa;
+            border-left: 3px solid #d9a441;
+            /* A percentage, unlike the measured pixel width Java writes, resolves whenever
+               the pane is finally laid out. A replayed card is built during init(), before
+               the first layout commit, when the pane still measures zero. */
+            width: 60%;
+            max-width: 84%;
+            box-sizing: border-box;
+            cursor: pointer;
+        }
+
+        .card-head {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 10px;
+            cursor: pointer;
+        }
+
+        /* The icon is drawn by a custom element, so it needs a box to draw into and
+           must not be squashed by the flex row. */
+        .card-head item-icon {
+            flex: 0 0 auto;
+            width: 16px;
+            height: 16px;
+            display: block;
+        }
+
+        .card-head .card-title {
+            min-width: 0;
+            color: #2f2b33;
+            /* AUI reflows text only against a definite width, and does not shrink a flex
+               child to its row. Java sets an explicit width; wrapping is declared here. */
+            white-space: normal;
+            word-break: break-all;
+        }
+
+        .card-head .card-flag {
+            flex: 0 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-sizing: border-box;
+            height: 14px;
+            padding: 0 5px;
+            border-radius: 7px;
+            font-size: var(--aisys-font-sm);
+            font-weight: bold;
+            line-height: 1;
+            white-space: nowrap;
+        }
+
+        .card-head .card-go {
+            flex: 0 0 auto;
+            margin-left: auto;
+            color: #6b6980;
+            font-size: var(--aisys-font-sm);
+            white-space: nowrap;
+        }
+
+        /* A tool call: one record naming the call, expanding to show what came back.
+           Marked by a visible pause with no explanation reading as the companion having
+           stalled. An expandable row keeps its own padding at zero so the header and the
+           body can be laid out separately. */
+        .msg.tool {
+            align-self: flex-start;
+            padding: 4px 9px;
+            background: rgba(236, 241, 248, 0.92);
+            color: #5e5c6e;
+            font-size: var(--aisys-font-sm);
+            box-shadow: none;
+            animation: aisys-msg-in 0.18s ease-out;
+        }
+        /* Consecutive tool records share one collapsed transcript row. The child rows
+           remain individual so each lookup keeps its own lazy output. */
+        .msg.tool.tool-group {
+            padding: 0;
+            width: 84%;
+            box-sizing: border-box;
+        }
+
+        .tool-group-head {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 10px;
+            cursor: pointer;
+        }
+
+        .tool-group-label {
+            color: var(--aisys-ink);
+            flex: 1 1 0;
+            min-width: 0;
+            width: auto;
+            max-width: none;
+            line-height: 1.45;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+        }
+        .tool-group-body {
+            display: none;
+            width: 100%;
+            box-sizing: border-box;
+            padding: 0 0 4px 0;
+        }
+
+        .tool-group-item {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 0;
+            background: transparent;
+            box-shadow: none;
+            border-left: none;
+            animation: none;
+        }
+
+        .tool-group-item .tool-head {
+            padding: 4px 9px;
+        }
+
+
+        .msg.tool.expandable {
+            padding: 0;
+            width: 84%;
+            box-sizing: border-box;
+        }
+
+        .tool-head {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 10px;
+            cursor: pointer;
+        }
+
+        .tool-star, .tool-duration, .tool-hint, .tool-failure-count {
+            flex: 0 0 auto;
+            white-space: nowrap;
+        }
+        .tool-spacer { flex: 0 0 0; min-width: 0; }
+        .tool-star { color: #d9a441; }
+
+        .tool-head .tool-label {
+            color: #2f2b33;
+            flex: 1 1 0;
+            min-width: 0;
+            width: auto;
+            max-width: none;
+            line-height: 1.45;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+        }
+
+        .tool-head .tool-hint {
+            flex: 0 0 auto;
+            white-space: nowrap;
+            color: #6b6980;
+        }
+
+        /* The result, hidden until the row is opened. Unlike a card this is raw tool
+           output, so its own line breaks are preserved. */
+        .tool-body {
+            display: none;
+            padding: 0 9px 14px 9px;
+            width: 100%;
+            box-sizing: border-box;
+            color: #5e5c6e;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+
+        /* A soft breathing pill on the status indicator while the lookup is in flight. */
+        .msg.tool.running {
+            animation: none;
+        }
+        .msg.tool.running .tool-star,
+        .tool-group.running .tool-star {
+            display: inline-block;
+            padding: 0 3px;
+            border-radius: 6px;
+            animation: aisys-tool-pulse 1.2s var(--ease-breathe, cubic-bezier(0.45, 0, 0.55, 1)) infinite;
+        }
+
+        @keyframes aisys-tool-pulse {
+            0%, 100% { transform: scale(0.85); background-color: var(--pulse-sky-rest, #B7C8E2); }
+            50%      { transform: scale(1);    background-color: var(--pulse-sky-peak, #6F8FBF); }
+        }
+
+        .msg.thinking {
+            color: var(--aisys-ink-dim, #6b6980);
+        }
+
+        .dots {
+            display: inline-block;
+            margin-left: 5px;
+        }
+
+        .dots span {
+            display: inline-block;
+            width: 6px;
+            height: 6px;
+            margin-right: 4px;
+            border-radius: 3px;
+            background-color: var(--pulse-rest, #EBCB87);
+            vertical-align: middle;
+            animation: aisys-think 1.4s var(--ease-breathe, cubic-bezier(0.45, 0, 0.55, 1)) infinite;
+        }
+
+        .dots span.d2 { animation-delay: 160ms; }
+        .dots span.d3 { animation-delay: 320ms; }
+
+        @keyframes aisys-think {
+            0%, 80%, 100% { transform: translateY(0) scale(0.78); background-color: var(--pulse-rest, #EBCB87); }
+            40%           { transform: translateY(-2px) scale(1); background-color: var(--pulse-peak, #D9A441); }
+        }
+
+        /* The companion speaks from the left on paper white with an amber rule; the
+           player answers from the right in sky blue. The tail corner of each is
+           tucked so the two voices read differently. */
+        .msg.ai {
+            border-left: 3px solid #d9a441;
+            border-top-left-radius: 4px;
+        }
+
+        .msg.user {
+            align-self: flex-end;
+            background: #dfe9f6;
+            color: #2f2b33;
+            border-top-right-radius: 4px;
+        }
+
+        .msg.error {
+            align-self: flex-start;
+            background: #fbeeef;
+            border-left: 3px solid #8e2f3a;
+            border-top-left-radius: 4px;
+            color: #9a3442;
+        }
+
+        /* ---- composer -------------------------------------------------- */
+
+        .composer {
+            flex: 0 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            box-sizing: border-box;
+            padding: 7px 9px 6px 9px;
+            border: 1px solid #d5d4e0;
+            border-radius: var(--aisys-radius-lg);
+            background: rgba(252, 251, 250, 0.88);
+            box-shadow: 0 2px 6px rgba(60, 80, 120, 0.10);
+            transition: background-color var(--dur-hover, 180ms) var(--ease-gentle, cubic-bezier(0.22, 1, 0.36, 1));
+        }
+        .sky-mode,
+        #themeToggle,
+        #close {
+            transition: transform var(--dur-hover, 180ms) var(--ease-gentle, cubic-bezier(0.22, 1, 0.36, 1)),
+                        background-color var(--dur-hover, 180ms) var(--ease-gentle, cubic-bezier(0.22, 1, 0.36, 1)),
+                        color var(--dur-hover, 180ms) var(--ease-gentle, cubic-bezier(0.22, 1, 0.36, 1));
+        }
+        .sky-mode:hover { background-color: var(--silver-2); transform: translateY(-1px); }
+        .sky-mode.active { background-color: var(--amber-soft); color: var(--ink); }
+        .sky-mode:active,
+        #themeToggle:active,
+        #close:active { transform: scale(0.985); transition-duration: var(--dur-press, 160ms); }
+        html.motion-reduced .msg.tool.running .tool-star,
+        html.motion-reduced .tool-group.running .tool-star,
+        html.motion-reduced .dots span,
+        html.motion-reduced .composer,
+        html.motion-reduced .sky-mode,
+        html.motion-reduced #themeToggle,
+        html.motion-reduced #close {
+            animation: none;
+            transition: none;
+        }
+
+        .composer:focus-within {
+            border-color: #6f8fbf;
+            /* A diffuse sky glow rather than a zero-blur ring: a 0-blur spread
+               falls back to a square halo on AUI, and this box is rounded. */
+            box-shadow: 0 2px 7px rgba(60, 80, 120, 0.13), 0 0 4px 1px rgba(111, 143, 191, 0.35);
+        }
+
+        .input {
+            width: 100%;
+            box-sizing: border-box;
+            border: none;
+            padding: 2px 2px 2px 3px;
+            background: transparent;
+            color: #2f2b33;
+            font-family: inherit;
+            font-size: var(--aisys-font-md);
+            line-height: 1.45;
+            resize: none;
+            min-height: 14px;
+            max-height: 90px;
+        }
+
+        .input::placeholder {
+            color: #6b6980;
+        }
+
+        .composer-bar {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .spacer {
+            flex: 1 1 auto;
+        }
+
+        /* Context-usage ring; hover it for the numbers. Painted on the canvas by
+           AisysChatUi, whose colour constants match these tokens. */
+        .ctx {
+            flex: 0 0 auto;
+            width: 18px;
+            height: 18px;
+        }
+
+        /* The ring's numbers, as the reference's .tip: a paper card with an amber edge, opened above
+           the ring by AisysChatUi on hover. It replaces AUI's stock tooltip (white, black border, purple
+           edge, following the mouse), which carries none of the page's tokens. Fixed width so the text
+           wraps (AUI wraps only against a definite width); a fixed left keeps it over the ring without
+           the translate(-50%) AUI resolves only once. */
+        .ctx-wrap {
+            position: relative;
+            flex: 0 0 auto;
+            display: flex;
+            width: 18px;
+            height: 18px;
+        }
+        .ctx-tip {
+            position: absolute;
+            z-index: 20;
+            left: -12px;
+            bottom: 26px;
+            width: 250px;
+            box-sizing: border-box;
+            padding: 6px 9px;
+            border: 1px solid var(--line);
+            border-left: 2px solid var(--amber);
+            border-radius: 3px 8px 8px 8px;
+            background: var(--paper);
+            color: var(--ink);
+            box-shadow: var(--aisys-shadow-paper);
+            font-size: 8px;
+            line-height: 1.55;
+            white-space: pre-wrap;
+            pointer-events: none;
+        }
+
+        .mini {
+            flex: 0 1 auto;
+            min-width: 0;
+            max-width: 190px;
+        }
+
+        /* Amber action button: ink glyph on amber, because white on amber is 2.25:1. */
+        .send {
+            flex: 0 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-sizing: border-box;
+            width: 24px;
+            height: 24px;
+            padding: 0;
+            border: none;
+            border-radius: 50%;
+            /* Amber primary with dark ink: white on amber is 2.25:1, ink is 6.17:1,
+               so the glyph takes the ink colour. Two stops, not a stack. */
+            background: linear-gradient(150deg, #e4b45b 0%, #c8912e 100%);
+            background-repeat: no-repeat;
+            color: #2f2b33;
+            cursor: pointer;
+            font-size: var(--aisys-font-md);
+            line-height: 1;
+            box-shadow: 0 2px 6px rgba(217, 164, 65, 0.35);
+            transition: transform 140ms ease-out;
+        }
+
+        .send-icon {
+            flex: 0 0 auto;
+            width: 12px;
+            height: 12px;
+            pointer-events: none;
+        }
+
+        .send:hover {
+            background: #e9be68;
+            transform: translate(0, -2px);
+        }
+
+        .send:active {
+            background: #c8912e;
+            transform: translate(0, 0);
+        }
+
+        .send:focus {
+            box-shadow: 0 0 4px 1px rgba(111, 143, 191, 0.45);
+        }
+
+        /* Send becomes stop while a reply streams. */
+        .send.stopping {
+            background: #e7e6ee;
+            box-shadow: none;
+        }
+
+        .send.stopping:hover {
+            background: #dcdbe6;
+        }
+
+        /* Sky switches are presentation-only. The optional caption steps aside on
+           narrow GUIs, but all four modes and the close button remain available. */
+        .sky-modes { flex: 0 0 auto; display: flex; align-items: center; gap: 3px; padding: 3px; border: 1px solid #3f4862; border-radius: 12px; background: #282f44; }
+        .sky-label { color: #a3aac2; font-size: 8px; padding: 0 4px; }
+        .sky-mode { flex: 0 0 auto; box-sizing: border-box; width: 36px; height: 18px; padding: 0 3px; border: 1px solid transparent; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: transparent; color: #c5cadb; font-size: 7px; line-height: 1; cursor: pointer; }
+        .sky-mode-label { display: block; white-space: nowrap; text-align: center; pointer-events: none; }
+        .sky-mode:hover { background: #3f4862; color: #eceef6; }
+        .sky-mode.active { border-color: #e8bd65; background: #d9a441; color: #242a3c; }
+        @media (max-width: 720px) { .sky-label { display: none; } .sky-mode { width: 34px; } }
+        /* ---- GUI scale adaptation ------------------------------------- */
+
+        @media (max-width: 720px) {
+            .body { gap: 6px; }
+            .msg { max-width: 90%; }
+            .composer { padding: 6px 7px 5px 7px; }
+            .mini { max-width: 130px; }
+            .portrait-ribbon { right: 7px; height: 18px; }
+        }
+
+        @media (max-width: 480px) {
+            .msg { max-width: 95%; padding: 5px 8px; }
+            .composer-bar { gap: 4px; }
+            .mini { max-width: 88px; font-size: 8px; }
+            /* At 1x GUI the portrait is a narrow strip. The conversation and the
+               composer take back 6% of the row, and the bookmark - the one part of
+               the page that cannot shrink usefully - steps aside. Sizes the Java side
+               measured are left alone; only the share of the row changes. */
+            .portrait { flex: 0 0 26%; }
+            .portrait-ribbon { display: none; }
+        }
+    </style>
+</head>
+<body>
+<div class="aisys-particles">
+<i class="p1" style="left:6vw;top:100vh;width:3px;height:3px;animation-duration:26s;animation-delay:0s"></i>
+<i class="p2" style="left:16vw;top:104vh;width:2px;height:2px;animation-duration:31s;animation-delay:3s"></i>
+<i class="p3" style="left:27vw;top:101vh;width:4px;height:4px;animation-duration:24s;animation-delay:7s"></i>
+<i class="p1" style="left:38vw;top:106vh;width:2px;height:2px;animation-duration:34s;animation-delay:1s"></i>
+<i class="p2" style="left:49vw;top:102vh;width:3px;height:3px;animation-duration:22s;animation-delay:9s"></i>
+<i class="p3" style="left:58vw;top:107vh;width:2px;height:2px;animation-duration:29s;animation-delay:5s"></i>
+<i class="p1" style="left:67vw;top:103vh;width:4px;height:4px;animation-duration:33s;animation-delay:12s"></i>
+<i class="p2" style="left:76vw;top:105vh;width:3px;height:3px;animation-duration:25s;animation-delay:2s"></i>
+<i class="p3" style="left:85vw;top:100vh;width:2px;height:2px;animation-duration:36s;animation-delay:8s"></i>
+<i class="p1" style="left:93vw;top:106vh;width:3px;height:3px;animation-duration:28s;animation-delay:15s"></i>
+<i class="p2" style="left:12vw;top:102vh;width:2px;height:2px;animation-duration:30s;animation-delay:18s"></i>
+<i class="p3" style="left:71vw;top:108vh;width:3px;height:3px;animation-duration:23s;animation-delay:20s"></i>
+</div>
+<div class="app chat-page">
+    <div class="bar">
+        <span class="title"><span class="mark"></span><span id="chatTitle">AI 系统</span></span>
+        <span class="status" id="status"></span>
+        <span class="bar-spacer"></span>
+        <button class="theme-toggle" id="themeToggle" type="button" aria-pressed="true">
+            <svg class="theme-icon theme-day" viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true" style="display:none"><circle cx="8" cy="8" r="4.75"></circle></svg>
+            <svg class="theme-icon theme-night" viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M 13.2 10.4 C 10.2 11.1 7.2 8.8 7.2 5.6 C 7.2 4.4 7.6 3.3 8.3 2.4 C 4.9 2.3 2.3 5.0 2.3 8.2 C 2.3 11.4 4.9 14.0 8.1 14.0 C 10.4 14.0 12.3 12.6 13.2 10.4 Z"></path></svg>
+        </button>
+        <div class="sky-modes" id="skyModes">
+            <span class="sky-label" id="skyLabel">星座动画</span>
+            <button class="sky-mode active" id="skyFLOW" type="button" aria-label="流光" aria-pressed="true"><span class="sky-mode-label">流光</span></button>
+            <button class="sky-mode" id="skyBREATHE" type="button" aria-label="呼吸" aria-pressed="false"><span class="sky-mode-label">呼吸</span></button>
+            <button class="sky-mode" id="skyDRAW" type="button" aria-label="描绘" aria-pressed="false"><span class="sky-mode-label">描绘</span></button>
+            <button class="sky-mode" id="skySTATIC" type="button" aria-label="静止" aria-pressed="false"><span class="sky-mode-label">静止</span></button>
+        </div>
+        <button class="web-chat-toggle" id="webChatQuality" type="button" style="display:none" aria-pressed="false">Auto</button>
+        <button class="close" id="close" type="button" aria-label="关闭">×</button>
+    </div>
+    <div class="body">
+        <div class="main">
+            <div class="messages" id="messages"></div>
+            <div class="messages-loading" id="messagesLoading" aria-live="polite"></div>
+            <!-- Reference picker (Opus reference design, 0.15.100). A glass card that sits between the
+                 transcript and the composer and keeps its own height, so a full history never pushes the
+                 pager under the composer. Kinds are a segmented row over the hidden #referenceType select
+                 (the value ChatReferenceUi reads); the search is the native textarea; the engine and the
+                 range sit on their own line so the player always knows what was searched and how much. -->
+            <div class="reference-panel" id="referencePanel" style="display:none">
+                <div class="ref-head">
+                    <span class="ref-mark"></span>
+                    <span class="ref-title" id="referenceTitle">引用到这条消息</span>
+                    <span class="ref-count" id="referenceCount">0 / 8</span>
+                    <span class="ref-head-gap"></span>
+                    <button class="ref-close" id="referenceClose" type="button" aria-label="关闭引用面板"><span class="ref-close-glyph"><span class="ref-close-a"></span><span class="ref-close-b"></span></span></button>
+                </div>
+                <div class="ref-kinds" id="referenceKinds">
+                    <button class="ref-kind" id="referenceKindItem" type="button" data-kind="item">物品</button>
+                    <button class="ref-kind" id="referenceKindBlock" type="button" data-kind="block">方块</button>
+                    <button class="ref-kind" id="referenceKindFluid" type="button" data-kind="fluid">流体</button>
+                    <button class="ref-kind" id="referenceKindCard" type="button" data-kind="card">知识卡</button>
+                    <button class="ref-kind" id="referenceKindQuest" type="button" data-kind="quest">任务</button>
+                    <button class="ref-kind" id="referenceKindGoal" type="button" data-kind="goal">目标</button>
+                    <select class="aisys-select ref-type-source" id="referenceType">
+                        <option value="item">物品</option><option value="block">方块</option>
+                        <option value="fluid">流体</option><option value="card">知识卡</option>
+                        <option value="quest">任务</option><option value="goal">目标</option>
+                    </select>
+                </div>
+                <textarea class="reference-search" id="referenceSearch" rows="1" placeholder="搜索物品名称或 ID…"></textarea>
+                <div class="ref-meta">
+                    <span class="ref-engine" id="referenceEngine"></span>
+                    <span class="ref-range" id="referenceRange"></span>
+                </div>
+                <div class="reference-results" id="referenceResults"></div>
+                <div class="ref-foot">
+                    <button class="ref-page" id="referencePrevious" type="button">上一页</button>
+                    <span class="ref-status" id="referenceStatus"></span>
+                    <span class="ref-pages" id="referencePages"></span>
+                    <button class="ref-page" id="referenceNext" type="button">下一页</button>
+                </div>
+            </div>
+            <form class="composer" id="composer">
+                <div class="reference-draft" id="referenceDraft" style="display:none"></div>
+                <!-- A textarea, not an input: AUI's Input element is not usable as a text
+                     field here (no caret on click, and the value never reaches the send
+                     path), which broke sending entirely. The textarea is the control this
+                     page has always used and it works.
+                     Newlines are removed from the value instead of prevented. AUI only
+                     consults preventDefault for `beforeinput`, and the Enter path inserts
+                     through an internal helper that never raises it, so no key listener can
+                     stop the newline — stripping it from the value is the reliable place. -->
+                <textarea class="input" id="input" name="text" rows="1"
+                          placeholder="和系统说点什么…（Enter 发送）"></textarea>
+                <div class="composer-bar">
+                    <!-- Order fixed by the player: reference "+" first, then model and reasoning effort,
+                         then the context-usage ring right after the effort picker (as the web chat has it).
+                         The "+" is drawn from two bars rather than a "＋" text node: AUI paints a box's own
+                         text from its origin, so the glyph sat high and left of the circle's centre. -->
+                    <button class="reference-add" id="referenceAdd" type="button" aria-label="添加引用"><span class="reference-add-glyph"><span class="reference-add-h"></span><span class="reference-add-v"></span></span></button>
+                    <select class="mini aisys-select" id="modelPicker"></select>
+                    <select class="mini aisys-select" id="reasoningPicker"></select>
+                    <span class="ctx-wrap" id="ctxWrap"><canvas class="ctx" id="ctxRing" width="144" height="144"></canvas><span class="ctx-tip" id="ctxTip" role="tooltip" style="display:none"></span></span>
+                    <span class="spacer"></span>
+                    <button class="send" id="send" type="submit"><canvas class="send-icon" id="sendIcon" width="96" height="96"></canvas></button>
+                </div>
+            </form>
+        </div>
+        <div class="portrait" id="portrait">
+            <!-- Decoration only - no data, no handler, nothing Java reads. The page the
+                 art is mounted on and the oxblood bookmark. Java keeps ownership of
+                 everything else in this frame: portraitFigure, the has-art texture it
+                 inserts as the first child, and the expression layers. -->
+            <div class="portrait-page"></div>
+            <div class="portrait-figure" id="portraitFigure">
+                <span class="portrait-head"></span>
+                <span class="portrait-shoulders"></span>
+            </div>
+            <div class="portrait-empty" id="portraitEmpty">立绘位</div>
+            <div class="portrait-ribbon"></div>
+            <div class="portrait-footer" id="portraitName"></div>
+        </div>
+    </div>
+</div>
+</body>
+</html>
